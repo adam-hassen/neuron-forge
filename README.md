@@ -156,6 +156,8 @@ L'objet visé est mis en surbrillance et le réticule affiche l'action possible 
 | Labo | `ANFStatusDisplay` | Écran d'état en Text Render : mission, architecture, epoch, perte, précision, prédictions sur les 4 cas, conseil. |
 | Labo | `ANFLabDoor` | Porte coulissante animée par une timeline (`FTimeline` + courbe ease-in-out) ; s'ouvre à la réussite avec le son de validation ; voyant rouge → vert. |
 | Labo | `ANFExitTrigger` | Zone de fin de niveau (Box Collision) derrière la porte. |
+| Données | `ANFDataRoom`, `ANFDataCapsule` | Salle des données : les 200 expériences en capsules dans un nuage de points 3D (eau sur X, lumière sur Y, vert = survie, rouge = mort, gris « ? » = valeur manquante, hors échelle au-delà des axes, doublons superposés). Fiche au HUD quand on vise une capsule, compteurs « défauts restants » et « bonnes données jetées par erreur », conseil si le joueur jette trop de bonnes données. |
+| Données | `ANFDataRecycler`, `ANFDataScanner` | Recycleur où l'on jette les capsules défectueuses ; scanner tenu en main qui fait clignoter, dans la zone visée, les capsules dont le résultat contredit leurs voisines. |
 | Serre | `ANFLabNotebook` | Carnet du labo : graphique eau / lumière des expériences et frontière de décision en direct, dessinés dans une texture dynamique. |
 | Serre | `ANFPlantPot`, `ANFPlantControl` | Phase de test : pot de plante dont l'aspect suit la prédiction du modèle, commandes Arrosage et Lampe, comparaison avec la vraie serre. |
 | Serre | `ANFGreenhouse` | La serre derrière la porte : à l'entrée (Box Collision), le modèle validé prédit le sort de chaque plante de la grille, l'animation part en vague depuis l'entrée et un panneau affiche le bilan « Ton modèle a fait pousser X plantes sur Y, il s'est trompé sur Z ». Lance l'ambiance sonore de la serre. |
@@ -289,6 +291,10 @@ Le réseau de neurones est couvert par des tests d'automatisation Unreal (`Sourc
 | `Greenhouse.LinearModelFails` | Sans couche cachée : échec sous 80 % et conseil « ligne droite ». |
 | `Greenhouse.Notebook` | Carnet du labo : fond neutre avant l'entraînement, zone verte au centre et rouge dans les coins après la réussite, erreurs entourées = expériences mal prédites. |
 | `Greenhouse.PlantPot` | Pot de plante : verrouillé avant la validation, commande d'arrosage (cran par cran, de 10 à 0), prédictions cohérentes avec la vraie serre sur au moins 90 % des 121 réglages (117 mesurés). |
+| `Data.Experiments` | 200 expériences, 40 défauts (10 de chaque type), valeurs impossibles hors de 0..10, valeurs manquantes lues comme 0, doublons identiques, étiquettes fausses contraires à la vraie serre ; le scanner repère au moins 8 étiquettes fausses sur 10. |
+| `Data.Split` | Découpage 60/40 à 90/10 : proportions exactes, aucune expérience perdue ni en double, reproductible ; petit lot de 20. |
+| `Data.DataRoom` | Salle des données : 200 capsules bien placées, fiche (manquante, impossible, doublon, scanner), recycleur, retour à sa place d'une capsule relâchée ailleurs, comptage des défauts et des bonnes données jetées, règle des doublons, seuil de 3 défauts. |
+| `Data.Calibration` | Mesures sur 8 découpages (voir « Calibrage du cycle des données »). |
 | `Greenhouse.GreenhouseRoom` | Serre 6 × 6 : refusée tant que le modèle n'est pas validé ; après l'entraînement, chaque plante reçoit son verdict, le bilan (plantes poussées, erreurs, survies réelles) correspond aux prédictions, au plus 4 erreurs sur 36, toutes les animations se terminent. |
 | `Greenhouse.Calibration` | Mesures ci-dessous ; vérifie que le linéaire plafonne sous 80 % et que 4 à 6 neurones Tanh ou ReLU (taux 0,1) atteignent 95 % en moins de 40 epochs. |
 | `Smoke.ResearcherHands` | En jeu : les deux mains sont devant la caméra et dans le champ, au repos et pièce en main ; elles encadrent la pièce tenue. |
@@ -346,7 +352,7 @@ Mesures du test `Data.Calibration` (vrai composant d'entraînement, 5 ReLU, taux
 | Propres, 5 Tanh | 3/8 (Tanh apprend plus lentement au taux 0,1) | 77-94 % |
 | 3 défauts restants (1 impossible, 1 manquant, 1 étiquette fausse) | 7/8 | 86-96 % |
 | 1 défaut de chaque type (4 restants) | 3/8 | 76-92 % |
-| Tous les défauts (40) | **0/8** | 65-77 % |
+| Tous les défauts (40) | **0/8** | 68-82 % au mieux (72 % en moyenne) |
 | Petit lot de 20 expériences, 5 ReLU | 1/8 | entraînement 95-100 %, validation 76-90 % |
 
 Avec un seul découpage (graine 7), chaque type de défaut laissé seul fait chuter la validation : valeurs impossibles 63 %, étiquettes fausses 74 %, valeurs manquantes 86 % ; les doublons ont peu d'effet (90 %).

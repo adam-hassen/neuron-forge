@@ -47,5 +47,8 @@ private:
 	void DrawMessages(float DeltaSeconds);
 	void DrawCenteredText(const FString& Text, const FLinearColor& Color, float CenterX, float Y, float Scale);
 
+	/** Fiche de la capsule d'expérience visée ou tenue (salle des données). */
+	void DrawCapsuleCard(const AActor* Target);
+
 	TArray<FMessage> Messages;
 };

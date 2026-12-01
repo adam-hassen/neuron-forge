@@ -33,8 +33,8 @@ public:
 
 	// --- Prise en main (appelé par UNFGrabberComponent) ---
 
-	void OnGrabbed(UNFGrabberComponent* Grabber);
-	void OnReleased();
+	virtual void OnGrabbed(UNFGrabberComponent* Grabber);
+	virtual void OnReleased();
 	void UpdateHeldTransform(const FVector& TargetLocation, const FRotator& TargetRotation, float DeltaSeconds);
 
 	/** Emplacement libre et compatible le plus proche, à portée d'emboîtement (ou nullptr). */
@@ -59,7 +59,7 @@ public:
 	bool IsLockedByTraining() const;
 
 	/** Nom affiché : « module de couche », « orbe-neurone », « cristal Tanh »... */
-	FText GetDisplayName() const;
+	virtual FText GetDisplayName() const;
 
 	UStaticMeshComponent* GetMesh() const { return Mesh; }
 
@@ -82,6 +82,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
 	float RecallBelowZ = -200.f;
 
+	/** Relâchée loin d'un emplacement, la pièce revient d'elle-même à sa place (sans physique). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
+	bool bReturnHomeOnRelease = false;
+
+	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Piece")
+	bool IsReturningHome() const { return bReturningHome; }
+
+	/** Place d'origine (mémorisée au début de la partie). */
+	const FTransform& GetHomeTransform() const { return HomeTransform; }
+
 protected:
 	// --- INFInteractable ---
 	virtual bool CanInteract_Implementation(AActor* InstigatorActor) const override;
@@ -90,8 +100,12 @@ protected:
 	virtual void OnFocusEnd_Implementation(AActor* InstigatorActor) override;
 	virtual FText GetInteractionPrompt_Implementation() const override;
 
-	void ApplyAppearance();
-	void SetFree();
+	virtual void ApplyAppearance();
+	/** Pièce posée librement : physique pour les pièces de la Forge. */
+	virtual void SetFree();
+	void StartReturnHome();
+
+	bool IsFocused() const { return bFocused; }
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Neuron Forge|Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
@@ -104,4 +118,5 @@ private:
 	FTransform HomeTransform;
 	bool bHeld = false;
 	bool bFocused = false;
+	bool bReturningHome = false;
 };

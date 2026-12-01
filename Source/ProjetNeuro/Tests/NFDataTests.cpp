@@ -4,6 +4,7 @@
 // et mesures de calibrage (effet des défauts, du découpage, de la taille du réseau, du petit lot).
 
 #include "Misc/AutomationTest.h"
+#include "Lab/NFDataRoom.h"
 #include "NeuralNetwork/NFExperimentSet.h"
 #include "Tests/NFTestWorld.h"
 #include "Training/NFTrainerComponent.h"
@@ -258,10 +259,13 @@ bool FNFDataCalibrationTest::RunTest(const FString& Parameters)
 		FMath::Abs(Wins(TEXT("propre 6-6-6")) - Wins(TEXT("propre 5 ReLU"))) <= 2);
 	// Les défauts dégradent réellement l'entraînement
 	TestEqual(TEXT("Avec tous les défauts, le modèle échoue toujours"), Wins(TEXT("tous les défauts")), 0);
+	float MeanBest = 0.f;
 	for (const FRun& R : Runs[TEXT("tous les défauts")])
 	{
-		TestTrue(TEXT("Avec tous les défauts, la validation reste sous 80 %"), R.BestValidation < 0.8f);
+		TestTrue(TEXT("Avec tous les défauts, la validation n'atteint jamais la cible"), R.BestValidation < FNFGreenhouseProfile().TargetValidationAccuracy);
+		MeanBest += R.BestValidation / 8.f;
 	}
+	TestTrue(TEXT("Avec tous les défauts, la meilleure validation est en moyenne sous 78 %"), MeanBest < 0.78f);
 	TestTrue(TEXT("Un défaut de chaque type gêne déjà le modèle"), Wins(TEXT("1 de chaque")) < Wins(TEXT("propre 5 ReLU")));
 	TestTrue(TEXT("Seuil de la porte (3 défauts restants) : le modèle réussit le plus souvent"), Wins(TEXT("3 restants")) >= 5);
 	// Petit lot : le modèle apprend par cœur ses 20 exemples, la validation ne suit pas
@@ -278,6 +282,130 @@ bool FNFDataCalibrationTest::RunTest(const FString& Parameters)
 	AddInfo(Describe(TEXT("Propre, gros réseau 6-6-6"), BigClean));
 	AddInfo(Describe(TEXT("Petit lot (20), 5 ReLU"), SmallBatch));
 	AddInfo(Describe(TEXT("Petit lot (20), 6-6-6"), BigSmallBatch));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNFDataRoomTest, "NeuronForge.Data.DataRoom", NFTestUtils::Flags)
+
+bool FNFDataRoomTest::RunTest(const FString& Parameters)
+{
+	NFTestUtils::FScopedTestWorld TestWorld(TEXT("NFDataRoomWorld"));
+	UWorld* World = TestWorld.World;
+	ANFDataRoom* Room = World->SpawnActor<ANFDataRoom>(ANFDataRoom::StaticClass(), FTransform::Identity);
+	const FNFExperimentSet& Set = Room->GetExperiments();
+	TestEqual(TEXT("200 capsules dans le nuage"), Room->GetCapsules().Num(), 200);
+	TestEqual(TEXT("40 défauts au départ"), Room->GetRemainingDefects(), 40);
+	TestFalse(TEXT("Pas assez propre au départ"), Room->IsCleanEnough());
+
+	// Placement : hors échelle au-delà des axes, manquantes sur la rangée « ? », doublons superposés
+	const float Cell = Room->CellSize;
+	int32 FirstImpossible = INDEX_NONE, FirstMissing = INDEX_NONE, FirstWrong = INDEX_NONE, FirstDuplicate = INDEX_NONE, FirstClean = INDEX_NONE;
+	for (int32 i = 0; i < Set.Num(); ++i)
+	{
+		const FNFExperiment& E = Set.Experiments[i];
+		const FVector P = Room->GetCapsule(i)->GetActorLocation();
+		const bool bInsideAxes = P.X >= -1.f && P.X <= 10.f * Cell + 1.f && P.Y >= -1.f && P.Y <= 10.f * Cell + 1.f;
+		switch (E.Defect)
+		{
+		case ENFDataDefect::Impossible:
+			TestFalse(TEXT("Valeur impossible : la capsule flotte hors des axes"), bInsideAxes);
+			FirstImpossible = FirstImpossible == INDEX_NONE ? i : FirstImpossible;
+			break;
+		case ENFDataDefect::Missing:
+			TestTrue(TEXT("Valeur manquante : capsule sur la rangée « ? »"), FMath::IsNearlyEqual(E.bWaterMissing ? P.X : P.Y, -2.4f * Cell, 1.f));
+			TestTrue(TEXT("Valeur manquante : capsule grise"), Room->GetCapsule(i)->GetBaseColor().Equals(FLinearColor(0.55f, 0.56f, 0.6f)));
+			FirstMissing = FirstMissing == INDEX_NONE ? i : FirstMissing;
+			break;
+		case ENFDataDefect::Duplicate:
+		{
+			const FVector O = Room->GetCapsule(E.DuplicateOf)->GetActorLocation();
+			TestTrue(TEXT("Doublon : posé juste au-dessus de son original"), FVector::Dist2D(P, O) < 1.f && P.Z > O.Z);
+			FirstDuplicate = FirstDuplicate == INDEX_NONE ? i : FirstDuplicate;
+			break;
+		}
+		case ENFDataDefect::WrongLabel:
+			TestTrue(TEXT("Étiquette fausse : capsule dans les axes"), bInsideAxes);
+			FirstWrong = FirstWrong == INDEX_NONE ? i : FirstWrong;
+			break;
+		default:
+			TestTrue(TEXT("Bonne expérience : capsule dans les axes"), bInsideAxes);
+			break;
+		}
+	}
+	for (int32 i = 0; i < Set.Num() && FirstClean == INDEX_NONE; ++i)
+	{
+		const bool bHasCopy = Set.Experiments.ContainsByPredicate([i](const FNFExperiment& E) { return E.DuplicateOf == i; });
+		if (!Set.Experiments[i].IsDefective() && !bHasCopy)
+		{
+			FirstClean = i;
+		}
+	}
+
+	// Fiche
+	const auto CardContains = [Room](int32 Index, const TCHAR* Text)
+	{
+		for (const FNFCardLine& Line : Room->GetCardLines(Index))
+		{
+			if (Line.Text.Contains(Text))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	TestTrue(TEXT("Fiche : numéro de l'expérience"), CardContains(FirstClean, *FString::Printf(TEXT("N° %d"), Set.Experiments[FirstClean].Id)));
+	TestTrue(TEXT("Fiche : valeur manquante remplacée par 0"), CardContains(FirstMissing, TEXT("manquante (remplacée par 0)")));
+	TestTrue(TEXT("Fiche : valeur impossible signalée"), CardContains(FirstImpossible, TEXT("impossible")));
+	TestTrue(TEXT("Fiche : doublon signalé"), CardContains(FirstDuplicate, TEXT("doublon")));
+
+	// Scanner : viser l'étiquette fausse depuis 3 m la fait clignoter
+	ANFDataCapsule* Wrong = Room->GetCapsule(FirstWrong);
+	const FVector Eye = Wrong->GetActorLocation() - FVector(300.f, 0.f, 0.f);
+	TestTrue(TEXT("Le scanner signale au moins une capsule"), Room->Scan(Eye, FVector(1.f, 0.f, 0.f), 10.f, 1000.f) >= 1);
+	TestTrue(TEXT("L'étiquette fausse visée clignote"), Wrong->IsFlagged());
+	TestTrue(TEXT("Fiche : signalée par le scanner"), CardContains(FirstWrong, TEXT("contredit")));
+
+	// Recycleur : une capsule relâchée à portée est avalée ; ailleurs, elle revient à sa place
+	ANFDataRecycler* Recycler = World->SpawnActor<ANFDataRecycler>(ANFDataRecycler::StaticClass(), FTransform(FVector(-800.f, 1500.f, 0.f)));
+	ANFDataCapsule* Impossible = Room->GetCapsule(FirstImpossible);
+	Impossible->OnGrabbed(nullptr);
+	Impossible->SetActorLocation(Recycler->GetActorLocation() + FVector(50.f, 0.f, 120.f));
+	Impossible->OnReleased();
+	TestTrue(TEXT("Capsule défectueuse avalée par le recycleur"), Room->IsRecycled(FirstImpossible) && Impossible->IsHidden());
+	TestEqual(TEXT("39 défauts restants"), Room->GetRemainingDefects(), 39);
+	TestEqual(TEXT("Aucune bonne donnée jetée"), Room->GetGoodDataThrown(), 0);
+
+	ANFDataCapsule* Clean = Room->GetCapsule(FirstClean);
+	const FVector Home = Clean->GetActorLocation();
+	Clean->OnGrabbed(nullptr);
+	Clean->SetActorLocation(Home + FVector(0.f, 400.f, 50.f));
+	Clean->OnReleased();
+	TestFalse(TEXT("Loin du recycleur, la capsule n'est pas jetée"), Room->IsRecycled(FirstClean));
+	TestTrue(TEXT("Elle revient à sa place"), TestWorld.StepUntil([Clean, Home]() { return !Clean->IsReturningHome() && FVector::Dist(Clean->GetActorLocation(), Home) < 2.f; }, 300));
+
+	TestTrue(TEXT("Jeter une bonne expérience"), Room->Recycle(FirstClean));
+	TestEqual(TEXT("Bonne donnée jetée comptée"), Room->GetGoodDataThrown(), 1);
+	TestFalse(TEXT("On ne jette pas deux fois"), Room->Recycle(FirstClean));
+
+	// Doublon : jeter l'original plutôt que la copie retire aussi le doublon
+	const int32 Original = Set.Experiments[FirstDuplicate].DuplicateOf;
+	const int32 Before = Room->GetRemainingDefects();
+	Room->Recycle(Original);
+	TestEqual(TEXT("Jeter l'original d'un doublon retire le doublon"), Room->GetRemainingDefects(), Before - 1);
+	TestEqual(TEXT("... sans compter une bonne donnée jetée"), Room->GetGoodDataThrown(), 1);
+
+	// Nettoyage jusqu'au seuil : 3 défauts au plus
+	for (int32 i = 0; i < Set.Num() && Room->GetRemainingDefects() > Room->MaxRemainingDefects; ++i)
+	{
+		if (Room->IsDefectRemaining(i))
+		{
+			Room->Recycle(i);
+		}
+	}
+	TestTrue(TEXT("Assez propre à 3 défauts restants"), Room->IsCleanEnough());
+	TestEqual(TEXT("Défauts retirés"), Room->GetDefectsRemoved(), 40 - Room->MaxRemainingDefects);
+	TestEqual(TEXT("Expériences gardées"), Room->GetKeptIndices().Num(), 200 - 1 - Room->GetDefectsRemoved());
 	return true;
 }
 

@@ -162,6 +162,19 @@ check("6 rampes d'arrosage", len(sprinklers) == 6, len(sprinklers))
 check("1 essaim de lucioles", len(of_class("NFFireflies")) == 1)
 check("Plus de couloir", not [a for a in actors if a.get_actor_label().startswith("Couloir")])
 check("1 PlayerStart", len(of_class("PlayerStart")) == 1)
+starts = of_class("PlayerStart")
+if starts:
+    check("Le joueur commence dans la salle des données", starts[0].get_actor_location().x < -2300, starts[0].get_actor_location().x)
+rooms = of_class("NFDataRoom")
+check("1 salle des données", len(rooms) == 1, len(rooms))
+if rooms:
+    check("Les capsules ont leur material", rooms[0].get_editor_property("capsule_material") is not None)
+    check("Seuil de nettoyage : 3 défauts au plus", rooms[0].get_editor_property("max_remaining_defects") == 3)
+check("1 recycleur", len(of_class("NFDataRecycler")) == 1)
+scanners = of_class("NFDataScanner")
+check("1 scanner", len(scanners) == 1)
+if scanners:
+    check("Le scanner a son faisceau", scanners[0].get_editor_property("beam_material") is not None)
 check("Lumières présentes", len(of_class("PointLight")) >= 8, len(of_class("PointLight")))
 
 game_mode = world.get_world_settings().get_editor_property("default_game_mode")

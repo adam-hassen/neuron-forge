@@ -18,6 +18,10 @@ enum class ENFPieceType : uint8
 	NeuronOrb			UMETA(DisplayName = "Orbe-neurone"),
 	/** Cristal d'activation : se plante sur le dessus d'un module. */
 	ActivationCrystal	UMETA(DisplayName = "Cristal d'activation"),
+	/** Capsule d'expérience de la salle des données. */
+	DataCapsule			UMETA(DisplayName = "Capsule de données"),
+	/** Scanner d'étiquettes de la salle des données. */
+	Scanner				UMETA(DisplayName = "Scanner"),
 };
 
 /**

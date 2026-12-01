@@ -37,6 +37,14 @@ GREENHOUSE_ENTRANCE_X = 2420.0
 BOARD_X = 2800.0
 EXIT_X = 4420.0
 
+# Salle des données avant le hall : nuage de capsules, eau sur X et lumière sur Y (1 unité = 1 m)
+DATA_MIN_X, DATA_HALF_Y, DATA_HEIGHT = -5000.0, 1300.0, 700.0
+CLOUD_ORIGIN_X, CLOUD_ORIGIN_Y, CLOUD_CELL = -4250.0, -500.0, 100.0
+BOARD_DATA_X = -2600.0
+RECYCLER_X, RECYCLER_Y = -3650.0, 1000.0
+SCANNER_X, SCANNER_Y = -4600.0, -950.0
+PLAYER_START_X = -4800.0
+
 FORGE_X = 0.0
 HOLO_X = 950.0
 HOLO_SCALE = 3.5
@@ -166,7 +174,13 @@ def build_hall(mats):
 
     _box("Sol", (cx, 0, -WALL / 2), (length + 2 * WALL, width + 2 * WALL, WALL), floor)
     _box("Plafond", (cx, 0, HALL_HEIGHT + WALL / 2), (length + 2 * WALL, width + 2 * WALL, WALL), ceiling)
-    _box("Mur_Entree", (HALL_MIN_X - WALL / 2, 0, HALL_HEIGHT / 2), (WALL, width + 2 * WALL, HALL_HEIGHT), wall)
+    entry_x = HALL_MIN_X - WALL / 2
+    opening_in = DOOR_WIDTH / 2 + DOOR_FRAME
+    seg = HALL_HALF_Y + WALL - opening_in
+    _box("Mur_Entree_Gauche", (entry_x, opening_in + seg / 2, HALL_HEIGHT / 2), (WALL, seg, HALL_HEIGHT), wall)
+    _box("Mur_Entree_Droite", (entry_x, -opening_in - seg / 2, HALL_HEIGHT / 2), (WALL, seg, HALL_HEIGHT), wall)
+    lintel_in = HALL_HEIGHT - (DOOR_HEIGHT + DOOR_FRAME)
+    _box("Mur_Entree_Linteau", (entry_x, 0, HALL_HEIGHT - lintel_in / 2), (WALL, 2 * opening_in, lintel_in), wall)
     _box("Mur_Nord", (cx, HALL_HALF_Y + WALL / 2, HALL_HEIGHT / 2), (length, WALL, HALL_HEIGHT), wall)
     _box("Mur_Sud", (cx, -HALL_HALF_Y - WALL / 2, HALL_HEIGHT / 2), (length, WALL, HALL_HEIGHT), wall)
 
@@ -337,7 +351,7 @@ def build_gameplay(blueprints, mats, sounds):
     exit_trigger = _spawn(blueprints["ExitTrigger"].generated_class(), (EXIT_X, 0, 150), FACE_PLAYER, "Sortie", "Gameplay")
     # Sortie au fond de la serre, sur toute la largeur
     exit_trigger.get_editor_property("trigger").set_box_extent(_vec(100, GREENHOUSE_HALF_Y - 30, 150), True)
-    _spawn(unreal.PlayerStart, (HALL_MIN_X + 250, 0, 100), 0.0, "PlayerStart", "Gameplay")
+    _spawn(unreal.PlayerStart, (PLAYER_START_X, 0, 100), 0.0, "PlayerStart", "Gameplay")
 
     _text("Titre", (HALL_MAX_X - 3, 0, 495), "NEURON FORGE", 60, (140, 220, 255))
     _text("Titre_Sous", (HALL_MAX_X - 3, 0, 435), "Laboratoire de deep learning", 20, (170, 200, 230))
@@ -587,6 +601,146 @@ def build_greenhouse(mats, sounds, builder):
     return greenhouse
 
 
+# --- La salle des données ------------------------------------------------------
+
+def _floor_strip(label, x0, x1, y0, y1, material, folder="Données/Axes", z=1.0):
+    _box(label, ((x0 + x1) / 2, (y0 + y1) / 2, z), (abs(x1 - x0), abs(y1 - y0), 2), material, folder)
+
+
+def _cloud(u, v):
+    """Coordonnées (eau u, lumière v) du nuage -> position monde (X, Y)."""
+    return CLOUD_ORIGIN_X + u * CLOUD_CELL, CLOUD_ORIGIN_Y + v * CLOUD_CELL
+
+
+def build_data_room_structure(mats):
+    """Murs, sol, plafond de la salle des données (avant le grand hall, côté -X)."""
+    wall, floor, ceiling = mats["Wall"], mats["FloorGrid"], mats["Ceiling"]
+    start, end = DATA_MIN_X, HALL_MIN_X - WALL
+    length = end - start
+    cx = (start + end) / 2
+    half, height = DATA_HALF_Y, DATA_HEIGHT
+    folder = "Données/Structure"
+    _box("Donnees_Sol", (cx, 0, -WALL / 2), (length, 2 * half + 2 * WALL, WALL), floor, folder)
+    _box("Donnees_Plafond", (cx, 0, height + WALL / 2), (length, 2 * half + 2 * WALL, WALL), ceiling, folder)
+    _box("Donnees_Mur_Nord", (cx, half + WALL / 2, height / 2), (length, WALL, height), wall, folder)
+    _box("Donnees_Mur_Sud", (cx, -half - WALL / 2, height / 2), (length, WALL, height), wall, folder)
+    _box("Donnees_Mur_Fond", (start - WALL / 2, 0, height / 2), (WALL, 2 * half + 2 * WALL, height), wall, folder)
+    for tag, z, soft in (("Plinthe", 8.0, False), ("Corniche", height - 12.0, True)):
+        _trim("Donnees_" + tag + "_Nord", (cx, half - 3, z), (length, 5, 5), mats, soft, "Données/Liserés")
+        _trim("Donnees_" + tag + "_Sud", (cx, -half + 3, z), (length, 5, 5), mats, soft, "Données/Liserés")
+    for i, x in enumerate((start + 450, cx, end - 450)):
+        for j, y in enumerate((-700, 700)):
+            _box("Donnees_Bandeau_{}_{}".format(i, j), (x, y, height - 4), (500, 30, 8), mats["Light"], "Données/Lumières")
+
+
+def build_data_cloud_axes(mats):
+    """Le « graphique » au sol : quadrillage, axes gradués, zones hors échelle et rangées « ? »."""
+    x0, y0 = _cloud(0, 0)
+    x10, y10 = _cloud(10, 10)
+    _floor_strip("Nuage_Fond", x0, x10, y0, y10, mats["DataPlot"], z=0.6)
+    for k in range(0, 11, 2):
+        x, y = _cloud(k, k)
+        _box("Nuage_Grille_Eau_{}".format(k), (x, (y0 + y10) / 2, 2), (3, y10 - y0, 2), mats["TrimSoft"], "Données/Axes")
+        _box("Nuage_Grille_Lumiere_{}".format(k), ((x0 + x10) / 2, y, 2), (x10 - x0, 3, 2), mats["TrimSoft"], "Données/Axes")
+        _text("Graduation_Eau_{}".format(k), (x, y0 - 45, 22), str(k), 20, (190, 225, 255), folder="Données/Axes")
+        _text("Graduation_Lumiere_{}".format(k), (x0 - 45, y, 22), str(k), 20, (255, 225, 150), folder="Données/Axes")
+    _text("Axe_Eau", ((x0 + x10) / 2, y0 - 110, 30), "EAU (de 0 à 10)", 24, (190, 225, 255), folder="Données/Axes")
+    _text("Axe_Lumiere", (x0 - 120, (y0 + y10) / 2, 60), "LUMIÈRE (de 0 à 10)", 24, (255, 225, 150), folder="Données/Axes")
+
+    # Hors échelle : au-delà de 10 et en dessous de 0
+    hx0, _ = _cloud(10.45, 0)
+    hx1, _ = _cloud(12.0, 0)
+    _floor_strip("HorsEchelle_Eau_Haut", hx0, hx1, y0 - 260, y10 + 160, mats["OutOfScale"])
+    lx0, _ = _cloud(-0.45, 0)
+    lx1, _ = _cloud(-1.95, 0)
+    _floor_strip("HorsEchelle_Eau_Bas", lx1, lx0, y0 - 260, y10 + 160, mats["OutOfScale"])
+    _, hy0 = _cloud(0, 10.45)
+    _, hy1 = _cloud(0, 12.0)
+    _floor_strip("HorsEchelle_Lumiere_Haut", x0 - 200, x10 + 200, hy0, hy1, mats["OutOfScale"])
+    _, ly1 = _cloud(0, -1.95)
+    _, ly0 = _cloud(0, -0.45)
+    _floor_strip("HorsEchelle_Lumiere_Bas", x0 - 200, x10 + 200, ly1, ly0, mats["OutOfScale"])
+    _text("HorsEchelle_Texte", (hx0, y10 + 230, 60), "HORS ÉCHELLE (valeurs impossibles)", 18, (255, 140, 110),
+          folder="Données/Axes")
+
+    # Rangées des valeurs manquantes
+    mx, _ = _cloud(-2.4, 0)
+    _floor_strip("Manquantes_Eau", mx - 30, mx + 30, y0 - 100, y10 + 100, mats["MissingRow"])
+    _, my = _cloud(0, -2.4)
+    _floor_strip("Manquantes_Lumiere", x0 - 100, x10 + 100, my - 30, my + 30, mats["MissingRow"])
+    _text("Manquantes_Texte", (mx - 20, y10 + 100, 50), "« ? » eau manquante", 16, (255, 200, 90), folder="Données/Axes")
+    _text("Manquantes_Texte_Lumiere", (x0 - 160, my, 50), "« ? » lumière manquante", 16, (255, 200, 90), folder="Données/Axes")
+
+
+def build_data_room(mats, sounds):
+    """Salle des données : nuage de capsules, recycleur, scanner, panneaux. Renvoie la salle."""
+    build_data_room_structure(mats)
+    build_data_cloud_axes(mats)
+
+    room = _spawn(unreal.NFDataRoom, (CLOUD_ORIGIN_X, CLOUD_ORIGIN_Y, 0), 0.0, "SalleDesDonnees", "Données")
+    room.set_editor_property("cell_size", CLOUD_CELL)
+    room.set_editor_property("capsule_material", mats["DataCapsule"])
+    if "S_NF_FloorPress" in sounds:
+        room.set_editor_property("defect_removed_sound", sounds["S_NF_FloorPress"])
+    if "S_NF_Failure" in sounds:
+        room.set_editor_property("good_data_thrown_sound", sounds["S_NF_Failure"])
+    # Panneau des compteurs : suspendu au-dessus du nuage, face à l'entrée
+    board_x = BOARD_DATA_X - CLOUD_ORIGIN_X
+    for name, z in (("board_title", 520), ("board_counters", 462), ("board_detail", 405)):
+        room.get_editor_property(name).set_relative_location(_vec(board_x, -CLOUD_ORIGIN_Y, z), False, False)
+    _box("Panneau_Compteurs", (BOARD_DATA_X + 6, 0, 455), (4, 1050, 200), mats["Console"], "Données")
+    _frame("Cadre_Compteurs", BOARD_DATA_X + 4, 0, 455, 1070, 210, mats)
+
+    recycler = _spawn(unreal.NFDataRecycler, (RECYCLER_X, RECYCLER_Y, 0), 90.0, "Recycleur", "Données")
+    recycler.set_editor_property("body_material", mats["Pillar"])
+    recycler.set_editor_property("glow_material", mats["RecyclerGlow"])
+    for k in range(20):
+        angle = 2 * math.pi * k / 20
+        _box("Anneau_Recycleur_{}".format(k), (RECYCLER_X + 190 * math.cos(angle), RECYCLER_Y + 190 * math.sin(angle), 1.5),
+             (40, 3, 1), mats["RecyclerGlow"], "Données")
+    _spot_light("Spot_Recycleur", (RECYCLER_X - 200, RECYCLER_Y - 300, DATA_HEIGHT - 30), -70.0, 1500.0, 900.0, 20.0, 38.0,
+                (1.0, 0.75, 0.5), yaw=55.0)
+
+    _box("Socle_Scanner", (SCANNER_X, SCANNER_Y, 50), (60, 60, 100), mats["Pillar"], "Données")
+    _trim("Socle_Scanner_Lisere", (SCANNER_X, SCANNER_Y, 101), (64, 64, 2), mats, folder="Données")
+    scanner = _spawn(unreal.NFDataScanner, (SCANNER_X, SCANNER_Y, 112), 0.0, "Scanner", "Données")
+    scanner.set_editor_property("body_material", mats["Module"])
+    scanner.set_editor_property("beam_material", mats["ScannerBeam"])
+    _text("Scanner_Titre", (SCANNER_X - 40, SCANNER_Y, 175), "SCANNER", 20, (255, 225, 90), folder="Données")
+    _text("Scanner_Aide", (SCANNER_X - 40, SCANNER_Y, 150), "Prenez-le et visez le nuage :\nles résultats suspects clignotent", 11,
+          (220, 215, 190), folder="Données")
+    _spot_light("Spot_Scanner", (SCANNER_X - 150, SCANNER_Y, DATA_HEIGHT - 30), -75.0, 1000.0, 700.0, 15.0, 30.0, (1.0, 0.95, 0.8))
+
+    # Mode d'emploi de la salle, à gauche du joueur, derrière le scanner
+    hx, hy = -4300.0, -1000.0
+    _box("Aide_Donnees_Panneau", (hx + 6, hy, 300), (4, 560, 330), mats["Console"], "Données/Aide")
+    _frame("Aide_Donnees_Cadre", hx + 4, hy, 300, 580, 350, mats)
+    lines = [
+        ("1. LES DONNÉES DE LA SERRE", 20, (140, 220, 255)),
+        ("Chaque capsule est une expérience :", 13, (220, 230, 240)),
+        ("vert = la plante a survécu, rouge = elle est morte.", 13, (220, 230, 240)),
+        ("Visez une capsule pour lire sa fiche.", 13, (220, 230, 240)),
+        ("NETTOYEZ : jetez au recycleur", 16, (255, 200, 120)),
+        ("- les capsules hors des axes (valeurs impossibles)", 12, (230, 220, 200)),
+        ("- les capsules grises « ? » (valeurs manquantes)", 12, (230, 220, 200)),
+        ("- une capsule de chaque doublon (deux superposées)", 12, (230, 220, 200)),
+        ("- les étiquettes fausses (le scanner les fait clignoter)", 12, (230, 220, 200)),
+        ("Attention : ne jetez pas les bonnes données !", 13, (255, 150, 120)),
+    ]
+    z = 440
+    for i, (text, size, color) in enumerate(lines):
+        _text("Aide_Donnees_{}".format(i), (hx, hy, z), text, size, color, folder="Données/Aide")
+        z -= 30 if size < 16 else 36
+
+    for i, x in enumerate((DATA_MIN_X + 500, (DATA_MIN_X + HALL_MIN_X) / 2, HALL_MIN_X - 400)):
+        for j, y in enumerate((-750, 750)):
+            _point_light("Lumiere_Donnees_{}_{}".format(i, j), (x, y, DATA_HEIGHT - 60), 2200.0, 1500.0, (0.75, 0.85, 1.0),
+                         shadows=False)
+    _spot_light("Spot_Nuage", (CLOUD_ORIGIN_X + 500, CLOUD_ORIGIN_Y + 500 - 700, DATA_HEIGHT - 20), -65.0, 3000.0, 1600.0, 35.0, 55.0,
+                (0.8, 0.9, 1.0), yaw=90.0)
+    return room
+
+
 def build_level(blueprints, mats, sounds=None):
     """Recrée L_Lab, construit tout le hall et l'enregistre."""
     if eal.does_asset_exist(LEVEL_PATH):
@@ -602,6 +756,7 @@ def build_level(blueprints, mats, sounds=None):
     build_help_panel(mats)
     build_holograms(mats, builder)
     build_greenhouse(mats, sounds or {}, builder)
+    build_data_room(mats, sounds or {})
 
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     world.get_world_settings().set_editor_property("default_game_mode", blueprints["GameMode"].generated_class())

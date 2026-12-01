@@ -54,6 +54,21 @@ void ANFPiece::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// Retour en douceur à la place d'origine
+	if (bReturningHome && !bHeld)
+	{
+		const FVector Location = FMath::VInterpTo(GetActorLocation(), HomeTransform.GetLocation(), DeltaSeconds, 8.f);
+		const FRotator Rotation = FMath::RInterpTo(GetActorRotation(), HomeTransform.Rotator(), DeltaSeconds, 8.f);
+		SetActorLocationAndRotation(Location, Rotation, false, nullptr, ETeleportType::TeleportPhysics);
+		if (FVector::Dist(Location, HomeTransform.GetLocation()) < 1.f)
+		{
+			SetActorTransform(HomeTransform, false, nullptr, ETeleportType::TeleportPhysics);
+			bReturningHome = false;
+			SetFree();
+		}
+		return;
+	}
+
 	// Pièce tombée hors du labo : retour à sa place d'origine
 	if (!bHeld && !IsDocked() && GetActorLocation().Z < RecallBelowZ)
 	{
@@ -156,6 +171,7 @@ void ANFPiece::OnGrabbed(UNFGrabberComponent* Grabber)
 {
 	Undock();
 	bHeld = true;
+	bReturningHome = false;
 	Mesh->SetSimulatePhysics(false);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ApplyAppearance();
@@ -168,11 +184,22 @@ void ANFPiece::OnReleased()
 	{
 		DockTo(Best);
 	}
+	else if (bReturnHomeOnRelease)
+	{
+		StartReturnHome();
+	}
 	else
 	{
 		SetFree();
 	}
 	ApplyAppearance();
+}
+
+void ANFPiece::StartReturnHome()
+{
+	bReturningHome = true;
+	Mesh->SetSimulatePhysics(false);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
 void ANFPiece::SetFree()

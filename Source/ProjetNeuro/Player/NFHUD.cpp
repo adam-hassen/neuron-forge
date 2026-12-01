@@ -8,6 +8,7 @@
 #include "Interaction/NFInteractable.h"
 #include "Interaction/NFGrabberComponent.h"
 #include "Interaction/NFInteractorComponent.h"
+#include "Lab/NFDataRoom.h"
 
 void ANFHUD::DrawHUD()
 {
@@ -58,6 +59,7 @@ void ANFHUD::DrawCrosshairAndPrompt()
 		const FLinearColor HoldColor = bSnap ? FLinearColor(0.2f, 1.f, 0.5f) : FocusCrosshairColor;
 		DrawRect(HoldColor, CenterX - 5.f, CenterY - 5.f, 10.f, 10.f);
 		DrawCenteredText(FString::Printf(TEXT("[E] %s"), *Grabber->GetDropPrompt().ToString()), HoldColor, CenterX, CenterY + 22.f, 1.2f);
+		DrawCapsuleCard(Grabber->GetHeldPiece());
 		return;
 	}
 
@@ -76,6 +78,41 @@ void ANFHUD::DrawCrosshairAndPrompt()
 			? FString::Printf(TEXT("[E] %s"), *Prompt.ToString())
 			: FString::Printf(TEXT("%s (indisponible)"), *Prompt.ToString());
 		DrawCenteredText(Text, Color, CenterX, CenterY + 22.f, 1.2f);
+		DrawCapsuleCard(Focus);
+	}
+}
+
+void ANFHUD::DrawCapsuleCard(const AActor* Target)
+{
+	const ANFDataCapsule* Capsule = Cast<ANFDataCapsule>(Target);
+	const ANFDataRoom* Room = Capsule ? Capsule->GetRoom() : nullptr;
+	UFont* Font = GEngine ? GEngine->GetMediumFont() : nullptr;
+	if (!Room || !Font)
+	{
+		return;
+	}
+
+	const TArray<FNFCardLine> Lines = Room->GetCardLines(Capsule->GetExperimentIndex());
+	constexpr float Scale = 1.15f;
+	float Width = 0.f;
+	float LineHeight = 0.f;
+	for (const FNFCardLine& Line : Lines)
+	{
+		float W = 0.f, H = 0.f;
+		GetTextSize(Line.Text, W, H, Font, Scale);
+		Width = FMath::Max(Width, W);
+		LineHeight = FMath::Max(LineHeight, H);
+	}
+	const float Padding = 12.f;
+	const float X = Canvas->ClipX * 0.5f + 60.f;
+	const float Y = Canvas->ClipY * 0.5f - (Lines.Num() * (LineHeight + 4.f)) * 0.5f;
+	DrawRect(FLinearColor(0.01f, 0.03f, 0.06f, 0.82f), X - Padding, Y - Padding, Width + 2.f * Padding, Lines.Num() * (LineHeight + 4.f) + 2.f * Padding);
+	DrawRect(FLinearColor(0.3f, 0.8f, 1.f, 0.9f), X - Padding, Y - Padding, 3.f, Lines.Num() * (LineHeight + 4.f) + 2.f * Padding);
+	float LineY = Y;
+	for (const FNFCardLine& Line : Lines)
+	{
+		DrawText(Line.Text, Line.Color, X, LineY, Font, Scale);
+		LineY += LineHeight + 4.f;
 	}
 }
 

@@ -475,6 +475,33 @@ def create_greenhouse_materials(materials):
     return materials
 
 
+# --- Salle des données ----------------------------------------------------------
+
+def create_data_materials(materials):
+    """Capsules d'expériences, faisceau du scanner, recycleur, zones du graphique au sol."""
+    surface = eal.load_asset(MATERIALS + "/M_NF_Surface")
+    highlight = eal.load_asset(MATERIALS + "/M_NF_Highlight")
+
+    def glow_mi(name, color, glow, boost=0.0):
+        return create_material_instance(name, highlight, vectors={"BaseColor": color, "EmissiveColor": color},
+                                        scalars={"BaseGlow": glow, "HighlightBoost": boost, "Metallic": 0.0, "Roughness": 0.3})
+
+    # Le C++ règle la couleur de chaque capsule (vert, rouge, gris) et la surbrillance
+    materials["DataCapsule"] = glow_mi("MI_NF_DataCapsule", (0.2, 1.0, 0.4, 1), 1.6, 4.0)
+    materials["ScannerBeam"] = glow_mi("MI_NF_ScannerBeam", (1.0, 0.85, 0.2, 1), 4.0)
+    materials["RecyclerGlow"] = glow_mi("MI_NF_RecyclerGlow", (1.0, 0.45, 0.1, 1), 3.0)
+    materials["DataPlot"] = create_material_instance("MI_NF_DataPlot", surface, vectors={"BaseColor": (0.012, 0.02, 0.03, 1),
+                                                     "EmissiveColor": (0.05, 0.15, 0.3, 1)},
+                                                     scalars={"Metallic": 0.2, "Roughness": 0.4, "EmissiveStrength": 0.25})
+    materials["OutOfScale"] = create_material_instance("MI_NF_OutOfScale", surface, vectors={"BaseColor": (0.06, 0.01, 0.01, 1),
+                                                       "EmissiveColor": (1.0, 0.15, 0.1, 1)},
+                                                       scalars={"Metallic": 0.0, "Roughness": 0.6, "EmissiveStrength": 0.08})
+    materials["MissingRow"] = create_material_instance("MI_NF_MissingRow", surface, vectors={"BaseColor": (0.05, 0.05, 0.05, 1),
+                                                       "EmissiveColor": (1.0, 0.75, 0.3, 1)},
+                                                       scalars={"Metallic": 0.0, "Roughness": 0.6, "EmissiveStrength": 0.07})
+    return materials
+
+
 # --- Mains de chercheur --------------------------------------------------------
 
 # Poignet et coude gauches du mannequin en pose de référence (mesurés avec nf_inspect_arms.py)

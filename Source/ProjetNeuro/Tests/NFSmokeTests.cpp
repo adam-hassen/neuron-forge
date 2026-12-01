@@ -418,6 +418,9 @@ bool FNFLabScreenshotsTest::RunTest(const FString& Parameters)
 		FVector LookAt;
 	};
 	const TArray<FView> Views = {
+		{ TEXT("SalleDonnees"), FVector(-4800.f, 0.f, 100.f), FVector(-3700.f, 0.f, 120.f) },
+		{ TEXT("NuageDonnees"), FVector(-4150.f, -900.f, 140.f), FVector(-3700.f, -100.f, 110.f) },
+		{ TEXT("Recycleur"), FVector(-3650.f, 450.f, 100.f), FVector(-3650.f, 1000.f, 80.f) },
 		{ TEXT("Entree"), FVector(-2000.f, 0.f, 100.f), FVector(900.f, 0.f, 350.f) },
 		{ TEXT("Mains"), FVector(-1550.f, -650.f, 100.f), FVector(-1250.f, -1050.f, 60.f) },
 		{ TEXT("MainsDevant"), FVector(-1550.f, -650.f, 100.f), FVector(-500.f, -650.f, 150.f) },

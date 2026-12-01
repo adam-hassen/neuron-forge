@@ -79,9 +79,13 @@ FNFExperimentSet FNFExperimentSet::MakeGreenhouse(int32 NumClean, int32 DefectsP
 			(i % 2 == 0 ? E.bWaterMissing : E.bLightMissing) = true;
 			AddDefect(E, ENFDataDefect::Missing);
 		}
-		// Doublon : une bonne expérience enregistrée deux fois
+		// Doublon : une bonne expérience enregistrée deux fois (jamais la même copiée deux fois)
 		{
-			const int32 Original = Rng.RandRange(0, NumClean - 1);
+			int32 Original = Rng.RandRange(0, NumClean - 1);
+			while (Set.Experiments.ContainsByPredicate([Original](const FNFExperiment& Other) { return Other.DuplicateOf == Original; }))
+			{
+				Original = (Original + 1) % NumClean;
+			}
 			FNFExperiment E = Set.Experiments[Original];
 			E.DuplicateOf = Original;
 			AddDefect(E, ENFDataDefect::Duplicate);
