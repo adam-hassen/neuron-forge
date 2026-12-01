@@ -30,7 +30,7 @@ public:
 	 * @param HeldObject	objet tenu (ou nullptr) : les mains l'encadrent
 	 * @param Speed			vitesse horizontale du personnage (balancement de marche)
 	 */
-	void UpdateArms(const FTransform& Camera, const AActor* HeldObject, float Speed, float DeltaSeconds);
+	void UpdateArms(const FTransform& Camera, const AActor* HeldObject, float Speed, float DeltaSeconds, const AActor* HeldTool = nullptr);
 
 	/** Position monde du poignet (os hand_l / hand_r). */
 	FVector GetHandLocation(bool bRight) const;

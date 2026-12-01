@@ -47,6 +47,12 @@ protected:
 	void Look(const FInputActionValue& Value);
 	void Interact();
 
+public:
+	/** Main gauche (clic droit, F) : repose l'outil tenu, ou prend l'outil visé. */
+	void UseLeftHand();
+
+protected:
+
 	/** Crée l'action « Interagir » et son mapping si aucun asset n'a été assigné. */
 	void EnsureInteractionInput();
 
@@ -99,4 +105,8 @@ protected:
 	/** Mapping de l'action Interagir ; créé au lancement si InteractAction est vide. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Neuron Forge|Input")
 	TObjectPtr<UInputMappingContext> InteractionMappingContext;
+
+	/** Action « main gauche », créée au lancement. */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> LeftHandAction;
 };

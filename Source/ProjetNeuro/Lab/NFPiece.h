@@ -82,6 +82,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
 	float RecallBelowZ = -200.f;
 
+	/**
+	 * Si non nul : petite pièce tenue près du corps, à portée de main (repère caméra : avant, droite, haut),
+	 * au lieu d'être portée à bout de bras comme les modules de la Forge.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
+	FVector CloseHoldOffset = FVector::ZeroVector;
+
+	/** Outil tenu dans la main gauche (le scanner) : la main droite reste libre pour une autre pièce. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
+	bool bHeldInLeftHand = false;
+
 	/** Relâchée loin d'un emplacement, la pièce revient d'elle-même à sa place (sans physique). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Piece")
 	bool bReturnHomeOnRelease = false;

@@ -26,13 +26,27 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Attrape la pièce (si les mains sont libres et que la pièce l'accepte). */
+	/**
+	 * Attrape la pièce si la main concernée est libre : un outil (bHeldInLeftHand, le scanner) va dans
+	 * la main gauche, toute autre pièce dans la main droite. On peut donc tenir les deux à la fois.
+	 */
 	UFUNCTION(BlueprintCallable, Category = "Neuron Forge|Grab")
 	bool TryGrab(ANFPiece* Piece);
 
-	/** Pose la pièce tenue : elle s'emboîte si un emplacement compatible est à portée. */
+	/** Pose la pièce tenue dans la main droite : elle s'emboîte si un emplacement compatible est à portée. */
 	UFUNCTION(BlueprintCallable, Category = "Neuron Forge|Grab")
 	void Drop();
+
+	/** Repose l'outil tenu dans la main gauche. */
+	UFUNCTION(BlueprintCallable, Category = "Neuron Forge|Grab")
+	void DropTool();
+
+	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Grab")
+	bool IsHoldingTool() const { return HeldTool.IsValid(); }
+
+	/** Outil tenu dans la main gauche (ou nullptr). */
+	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Grab")
+	ANFPiece* GetHeldTool() const { return HeldTool.Get(); }
 
 	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Grab")
 	bool IsHolding() const { return HeldPiece.IsValid(); }
@@ -58,11 +72,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Grab")
 	float HoldHeightOffset = -22.f;
 
+	/** Quand la main gauche tient un outil, la pièce de la main droite se décale vers la droite. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Grab")
+	float HoldRightOffsetWithTool = 16.f;
+
+	/** Position de l'outil (main gauche) dans le repère de la caméra : avant, droite, haut. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Grab")
+	FVector ToolHoldOffset = FVector(60.f, -24.f, -30.f);
+
 protected:
 	bool GetHoldTransform(FVector& OutLocation, FRotator& OutRotation) const;
+	bool GetToolHoldTransform(FVector& OutLocation, FRotator& OutRotation) const;
 
 	UPROPERTY(Transient)
 	TObjectPtr<USceneComponent> HoldSource;
 
 	TWeakObjectPtr<ANFPiece> HeldPiece;
+	TWeakObjectPtr<ANFPiece> HeldTool;
 };

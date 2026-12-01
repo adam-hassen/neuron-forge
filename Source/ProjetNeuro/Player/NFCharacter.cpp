@@ -141,6 +141,13 @@ void ANFCharacter::EnsureInteractionInput()
 	InteractionMappingContext->MapKey(InteractAction, EKeys::E);
 	InteractionMappingContext->MapKey(InteractAction, EKeys::LeftMouseButton);
 	InteractionMappingContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+
+	// Main gauche : reposer ou prendre l'outil (le scanner)
+	LeftHandAction = NewObject<UInputAction>(this, TEXT("IA_LeftHand_Runtime"));
+	LeftHandAction->ValueType = EInputActionValueType::Boolean;
+	InteractionMappingContext->MapKey(LeftHandAction, EKeys::RightMouseButton);
+	InteractionMappingContext->MapKey(LeftHandAction, EKeys::F);	// pas Q : touche de déplacement en AZERTY
+	InteractionMappingContext->MapKey(LeftHandAction, EKeys::Gamepad_LeftShoulder);
 }
 
 void ANFCharacter::AddMappingContexts()
@@ -207,6 +214,10 @@ void ANFCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		Input->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ANFCharacter::Look);
 	}
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ANFCharacter::Interact);
+	if (LeftHandAction)
+	{
+		Input->BindAction(LeftHandAction, ETriggerEvent::Started, this, &ANFCharacter::UseLeftHand);
+	}
 
 	// Le contexte d'interaction est créé ici si le contrôleur était déjà assigné
 	AddMappingContexts();
@@ -221,7 +232,8 @@ void ANFCharacter::Tick(float DeltaSeconds)
 		const FRotator View = Controller ? Controller->GetControlRotation() : FirstPersonCamera->GetComponentRotation();
 		const FTransform Camera(View, FirstPersonCamera->GetComponentLocation());
 		const AActor* Held = Grabber ? Grabber->GetHeldPiece() : nullptr;
-		ResearcherArms->UpdateArms(Camera, Held, GetVelocity().Size2D(), DeltaSeconds);
+		const AActor* Tool = Grabber ? Grabber->GetHeldTool() : nullptr;
+		ResearcherArms->UpdateArms(Camera, Held, GetVelocity().Size2D(), DeltaSeconds, Tool);
 	}
 }
 
@@ -242,6 +254,30 @@ void ANFCharacter::Look(const FInputActionValue& Value)
 	{
 		AddControllerYawInput(Axis.X);
 		AddControllerPitchInput(Axis.Y);
+	}
+}
+
+void ANFCharacter::UseLeftHand()
+{
+	if (!Grabber)
+	{
+		return;
+	}
+	if (Grabber->IsHoldingTool())
+	{
+		Grabber->DropTool();
+		return;
+	}
+	// Main gauche libre : prendre l'outil visé
+	if (Interactor)
+	{
+		if (ANFPiece* Piece = Cast<ANFPiece>(Interactor->GetFocusedActor()))
+		{
+			if (Piece->bHeldInLeftHand)
+			{
+				Grabber->TryGrab(Piece);
+			}
+		}
 	}
 }
 

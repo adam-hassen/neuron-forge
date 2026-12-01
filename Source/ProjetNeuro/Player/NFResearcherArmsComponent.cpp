@@ -92,7 +92,7 @@ void UNFResearcherArmsComponent::SolveArm(const FArmChain& Chain, const FVector&
 	SetBoneTransformByName(Chain.Hand, FTransform(LowerDelta * Chain.RefHand.GetRotation(), Target, Chain.RefHand.GetScale3D()), EBoneSpaces::ComponentSpace);
 }
 
-void UNFResearcherArmsComponent::UpdateArms(const FTransform& Camera, const AActor* HeldObject, float Speed, float DeltaSeconds)
+void UNFResearcherArmsComponent::UpdateArms(const FTransform& Camera, const AActor* HeldObject, float Speed, float DeltaSeconds, const AActor* HeldTool)
 {
 	if (!bChainsReady)
 	{
@@ -114,7 +114,23 @@ void UNFResearcherArmsComponent::UpdateArms(const FTransform& Camera, const AAct
 
 		// Cible désirée, exprimée dans le repère de la caméra (avant, droite, haut)
 		FVector Desired;
-		if (HeldObject)
+		if (Chain == &Left && HeldTool)
+		{
+			// Main gauche : elle tient l'outil par-dessous, un peu en arrière
+			FVector Origin, Extent;
+			HeldTool->GetActorBounds(false, Origin, Extent);
+			Desired = Camera.InverseTransformPosition(Origin) + FVector(-8.f, -2.f, -6.f);
+		}
+		else if (HeldObject && HeldTool)
+		{
+			// Main droite seule sur la pièce (la gauche tient l'outil)
+			FVector Origin, Extent;
+			HeldObject->GetActorBounds(false, Origin, Extent);
+			const float Spread = FMath::Max(HoldSpread, FMath::Max(Extent.X, Extent.Y) + 4.f);
+			// Main droite sur le côté de la capsule, un peu en dessous : elle reste dans le champ
+			Desired = Camera.InverseTransformPosition(Origin) + FVector(-4.f, Spread * 0.8f, -0.35f * Extent.Z);
+		}
+		else if (HeldObject)
 		{
 			// Les mains saisissent la pièce par les côtés : écart selon sa taille
 			FVector Origin, Extent;

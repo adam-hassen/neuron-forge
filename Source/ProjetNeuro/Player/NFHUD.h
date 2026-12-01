@@ -50,5 +50,8 @@ private:
 	/** Fiche de la capsule d'expérience visée ou tenue (salle des données). */
 	void DrawCapsuleCard(const AActor* Target);
 
+	/** Rappel « [Clic droit / F] Reposer le scanner » quand la main gauche tient un outil. */
+	void DrawToolPrompt(const class UNFGrabberComponent* Grabber, float CenterX, float Y);
+
 	TArray<FMessage> Messages;
 };

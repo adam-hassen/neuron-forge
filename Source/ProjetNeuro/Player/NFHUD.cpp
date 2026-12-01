@@ -9,6 +9,7 @@
 #include "Interaction/NFGrabberComponent.h"
 #include "Interaction/NFInteractorComponent.h"
 #include "Lab/NFDataRoom.h"
+#include "Lab/NFPiece.h"
 
 void ANFHUD::DrawHUD()
 {
@@ -59,6 +60,7 @@ void ANFHUD::DrawCrosshairAndPrompt()
 		const FLinearColor HoldColor = bSnap ? FLinearColor(0.2f, 1.f, 0.5f) : FocusCrosshairColor;
 		DrawRect(HoldColor, CenterX - 5.f, CenterY - 5.f, 10.f, 10.f);
 		DrawCenteredText(FString::Printf(TEXT("[E] %s"), *Grabber->GetDropPrompt().ToString()), HoldColor, CenterX, CenterY + 22.f, 1.2f);
+		DrawToolPrompt(Grabber, CenterX, CenterY + 48.f);
 		DrawCapsuleCard(Grabber->GetHeldPiece());
 		return;
 	}
@@ -79,6 +81,16 @@ void ANFHUD::DrawCrosshairAndPrompt()
 			: FString::Printf(TEXT("%s (indisponible)"), *Prompt.ToString());
 		DrawCenteredText(Text, Color, CenterX, CenterY + 22.f, 1.2f);
 		DrawCapsuleCard(Focus);
+	}
+	DrawToolPrompt(Grabber, CenterX, CenterY + (Focus ? 48.f : 22.f));
+}
+
+void ANFHUD::DrawToolPrompt(const UNFGrabberComponent* Grabber, float CenterX, float Y)
+{
+	if (const ANFPiece* Tool = Grabber ? Grabber->GetHeldTool() : nullptr)
+	{
+		DrawCenteredText(FString::Printf(TEXT("[Clic droit / F] Reposer %s"), *Tool->GetDisplayName().ToString()),
+			FLinearColor(1.f, 0.85f, 0.35f), CenterX, Y, 1.05f);
 	}
 }
 

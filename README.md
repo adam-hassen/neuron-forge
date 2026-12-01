@@ -61,7 +61,7 @@ Le joueur suit tout le cycle d'un projet de deep learning, en trois salles : **S
    - **doublons** : deux capsules superposées, la fiche signale « mêmes valeurs que l'expérience n° X » ;
    - **étiquettes fausses** : rien ne les distingue à l'œil, sauf leur couleur qui contredit leurs voisines. Le **scanner**, que l'on prend en main et que l'on pointe vers une zone, les fait clignoter.
 
-   Le joueur attrape les capsules défectueuses et les jette dans le **recycleur**. Un tableau affiche les défauts restants (par type) et les **bonnes données jetées par erreur** ; au-delà de 3 erreurs, un conseil explique quoi jeter. Les défauts oubliés partent vraiment dans l'entraînement (une valeur manquante est lue comme 0, etc.) et le font échouer : voir « Calibrage du cycle des données ».
+   Le joueur a **deux mains** : le scanner se tient dans la main gauche (clic droit ou `F` pour le prendre ou le reposer), les capsules dans la main droite (`E` ou clic gauche). Il peut donc scanner une zone, attraper la capsule suspecte sans lâcher le scanner, et choisir ce qu'il jette. Le scanner jeté par erreur dans le recycleur n'est jamais recyclé : il retourne sur son socle. Le joueur attrape les capsules défectueuses et les jette dans le **recycleur**. Un tableau affiche les défauts restants (par type) et les **bonnes données jetées par erreur** ; au-delà de 3 erreurs, un conseil explique quoi jeter. Les défauts oubliés partent vraiment dans l'entraînement (une valeur manquante est lue comme 0, etc.) et le font échouer : voir « Calibrage du cycle des données ».
 3. **Découpage** : la **machine de découpage** mélange les expériences gardées et les répartit, sur deux tapis roulants animés, entre le bac **Entraînement** (le modèle apprend dessus) et le bac **Validation** (des plantes jamais vues, pour le vérifier). Un levier choisit la proportion : 60/40, 70/30, 80/20, 90/10 (avec un avertissement : validation trop petite, sa note ne sera pas fiable) ou l'expérience **« Petit lot »** (20 expériences seulement). Quand il reste au plus 3 défauts et que le découpage est fait, la **porte de la Forge** s'ouvre.
 4. **Assemblage du réseau sur la Forge** : dans le grand hall, l'atelier propose trois établis de pièces que le joueur attrape (`E`), porte et emboîte :
    - un **module de couche**, inséré dans l'une des 3 fentes de la Forge, ajoute une couche cachée ;
@@ -91,6 +91,10 @@ Le joueur suit tout le cycle d'un projet de deep learning, en trois salles : **S
 | Inspection d'un neurone : l'hologramme | Inspection d'un neurone : le carnet | Le nuage de données |
 |:---:|:---:|:---:|
 | ![Neurone visé](Docs/Images/NF_HoloNeurone.png) | ![Ligne du neurone](Docs/Images/NF_CarnetNeurone.png) | ![Nuage](Docs/Images/NF_NuageDonnees.png) |
+
+**Deux mains** : scanner dans la main gauche, capsule dans la main droite.
+
+![Deux mains](Docs/Images/NF_DeuxMains.png)
 
 | Le carnet pendant l'entraînement | Test : plante en bonne santé | Test : plante qui fane |
 |:---:|:---:|:---:|

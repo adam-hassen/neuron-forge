@@ -202,47 +202,13 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Le joueur commence dans la salle des données"), Character->GetActorLocation().X < -2300.f);
 	TestFalse(TEXT("Porte de la Forge fermée au départ"), ForgeDoor->IsOpen());
 
-	// Viser une capsule (valeur impossible), la prendre, la jeter au recycleur
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character]()
-	{
-		const FNFExperimentSet& Set = Room->GetExperiments();
-		int32 Target = INDEX_NONE;
-		for (int32 i = 0; i < Set.Num() && Target == INDEX_NONE; ++i)
-		{
-			Target = Set.Experiments[i].Defect == ENFDataDefect::Impossible ? i : INDEX_NONE;
-		}
-		ANFDataCapsule* Capsule = Room->GetCapsule(Target);
-		// On l'approche depuis l'extérieur du nuage (les capsules hors échelle sont au bord)
-		const FVector CloudCenter = Room->GetActorTransform().TransformPosition(FVector(5.f * Room->CellSize, 5.f * Room->CellSize, 0.f));
-		FVector Away = Capsule->GetActorLocation() - CloudCenter;
-		Away.Z = 0.f;
-		NFSmoke::Teleport(Character, Capsule->GetActorLocation() + Away.GetSafeNormal() * 160.f - FVector(0.f, 0.f, Capsule->GetActorLocation().Z - 100.f));
-		TestTrue(TEXT("Viser la capsule et appuyer sur E la prend"), NFSmoke::AimAndInteract(Character, Capsule));
-		TestTrue(TEXT("La capsule est tenue"), Character->GetGrabber()->GetHeldPiece() == Capsule);
-		TestTrue(TEXT("Sa fiche signale la valeur impossible"), Room->GetCardLines(Target).ContainsByPredicate(
-			[](const FNFCardLine& Line) { return Line.Text.Contains(TEXT("impossible")); }));
-		return true;
-	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Recycler]()
-	{
-		NFSmoke::Teleport(Character, Recycler->GetActorLocation() + FVector(0.f, -170.f, 100.f));
-		NFSmoke::LookAt(Character, Recycler->GetActorLocation() + FVector(0.f, 0.f, 60.f));
-		return true;
-	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.6f));
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character]()
-	{
-		Character->GetGrabber()->Drop();
-		TestEqual(TEXT("Capsule jetée au recycleur : 39 défauts restants"), Room->GetRemainingDefects(), 39);
-		TestEqual(TEXT("Aucune bonne donnée jetée"), Room->GetGoodDataThrown(), 0);
-		return true;
-	}));
-
-	// Le scanner : on le prend et on vise une étiquette fausse, qui clignote
+	// Le scanner va dans la main gauche ; viser une étiquette fausse la fait clignoter
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Character, Scanner]()
 	{
 		NFSmoke::Teleport(Character, Scanner->GetActorLocation() + FVector(-150.f, 0.f, -12.f));
 		TestTrue(TEXT("Prendre le scanner"), NFSmoke::AimAndInteract(Character, Scanner));
+		TestTrue(TEXT("Le scanner est dans la main gauche"), Character->GetGrabber()->GetHeldTool() == Scanner);
+		TestFalse(TEXT("La main droite reste libre"), Character->GetGrabber()->IsHolding());
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Room, Character]()
@@ -261,7 +227,7 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.8f));
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character, Scanner]()
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room]()
 	{
 		int32 Flagged = 0;
 		for (const TObjectPtr<ANFDataCapsule>& Capsule : Room->GetCapsules())
@@ -269,8 +235,74 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 			Flagged += (Capsule->IsFlagged() && Room->GetExperiment(Capsule->GetExperimentIndex()).Defect == ENFDataDefect::WrongLabel) ? 1 : 0;
 		}
 		TestTrue(TEXT("Le scanner fait clignoter l'étiquette fausse visée"), Flagged >= 1);
+		return true;
+	}));
+
+	// Sans lâcher le scanner, la main droite prend une capsule (valeur impossible)
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character, Scanner]()
+	{
+		const FNFExperimentSet& Set = Room->GetExperiments();
+		int32 Target = INDEX_NONE;
+		for (int32 i = 0; i < Set.Num() && Target == INDEX_NONE; ++i)
+		{
+			Target = Set.Experiments[i].Defect == ENFDataDefect::Impossible ? i : INDEX_NONE;
+		}
+		ANFDataCapsule* Capsule = Room->GetCapsule(Target);
+		// On l'approche depuis l'extérieur du nuage (les capsules hors échelle sont au bord)
+		const FVector CloudCenter = Room->GetActorTransform().TransformPosition(FVector(5.f * Room->CellSize, 5.f * Room->CellSize, 0.f));
+		FVector Away = Capsule->GetActorLocation() - CloudCenter;
+		Away.Z = 0.f;
+		NFSmoke::Teleport(Character, Capsule->GetActorLocation() + Away.GetSafeNormal() * 160.f - FVector(0.f, 0.f, Capsule->GetActorLocation().Z - 100.f));
+		TestTrue(TEXT("Viser la capsule et appuyer sur E la prend"), NFSmoke::AimAndInteract(Character, Capsule));
+		TestTrue(TEXT("La capsule est dans la main droite"), Character->GetGrabber()->GetHeldPiece() == Capsule);
+		TestTrue(TEXT("Le scanner est toujours dans la main gauche"), Character->GetGrabber()->GetHeldTool() == Scanner);
+		TestTrue(TEXT("Sa fiche signale la valeur impossible"), Room->GetCardLines(Target).ContainsByPredicate(
+			[](const FNFCardLine& Line) { return Line.Text.Contains(TEXT("impossible")); }));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Recycler]()
+	{
+		NFSmoke::Teleport(Character, Recycler->GetActorLocation() + FVector(0.f, -170.f, 100.f));
+		NFSmoke::LookAt(Character, Recycler->GetActorLocation() + FVector(0.f, 0.f, 60.f));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.8f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Character, Scanner]()
+	{
+		// Les deux mains sont visibles et tiennent chacune leur objet
+		const UNFResearcherArmsComponent* Arms = Character->GetResearcherArms();
+		const ANFPiece* Capsule = Character->GetGrabber()->GetHeldPiece();
+		const float LeftToScanner = FVector::Dist(Arms->GetHandLocation(false), Scanner->GetActorLocation());
+		const float RightToCapsule = Capsule ? FVector::Dist(Arms->GetHandLocation(true), Capsule->GetActorLocation()) : 999.f;
+		AddInfo(FString::Printf(TEXT("Main gauche à %.0f cm du scanner, main droite à %.0f cm de la capsule"), LeftToScanner, RightToCapsule));
+		TestTrue(TEXT("La main gauche tient le scanner"), LeftToScanner < 25.f);
+		TestTrue(TEXT("La main droite tient la capsule"), RightToCapsule < 30.f);
+		NFSmoke::Capture(TEXT("DeuxMains"));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.3f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character, Scanner]()
+	{
+		// E : la main droite jette la capsule, le scanner reste dans la main gauche
 		Character->GetGrabber()->Drop();
-		TestTrue(TEXT("Le scanner relâché retourne sur son socle"), Scanner->IsReturningHome() || Scanner->GetActorLocation().Equals(Scanner->GetHomeTransform().GetLocation(), 2.f));
+		TestEqual(TEXT("Capsule jetée au recycleur : 39 défauts restants"), Room->GetRemainingDefects(), 39);
+		TestEqual(TEXT("Aucune bonne donnée jetée"), Room->GetGoodDataThrown(), 0);
+		TestTrue(TEXT("Le scanner est toujours en main"), Character->GetGrabber()->GetHeldTool() == Scanner);
+
+		// Clic droit : la main gauche lâche le scanner au-dessus du recycleur ; il n'est pas recyclé
+		Character->UseLeftHand();
+		TestFalse(TEXT("Main gauche libre"), Character->GetGrabber()->IsHoldingTool());
+		TestEqual(TEXT("Le scanner n'est pas compté comme une donnée"), Room->GetRemainingDefects(), 39);
+		TestTrue(TEXT("Le scanner retourne sur son socle"), Scanner->IsReturningHome() && !Scanner->IsHidden());
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Scanner, DataStart = FPlatformTime::Seconds()]()
+	{
+		if (Scanner->IsReturningHome() && FPlatformTime::Seconds() - DataStart < 10.0)
+		{
+			return false;
+		}
+		TestTrue(TEXT("Le scanner est revenu à sa place"), Scanner->GetActorLocation().Equals(Scanner->GetHomeTransform().GetLocation(), 2.f));
 
 		// Le reste du nettoyage, directement (la prise en main a été vérifiée ci-dessus)
 		for (int32 i = 0; i < Room->GetExperiments().Num(); ++i)

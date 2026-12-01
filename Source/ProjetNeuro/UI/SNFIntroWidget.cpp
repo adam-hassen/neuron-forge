@@ -517,7 +517,8 @@ TSharedRef<SWidget> SNFIntroWidget::BuildControlsPage()
 	const TPair<FText, FText> Bindings[] = {
 		{ LOCTEXT("KeyMove", "Z Q S D"), LOCTEXT("ActMove", "Se déplacer") },
 		{ LOCTEXT("KeyLook", "Souris"), LOCTEXT("ActLook", "Regarder") },
-		{ LOCTEXT("KeyUse", "E  /  Clic"), LOCTEXT("ActUse", "Prendre, poser, jeter, insérer, tirer un levier") },
+		{ LOCTEXT("KeyUse", "E  /  Clic"), LOCTEXT("ActUse", "Main droite : prendre, poser, jeter, insérer, tirer un levier") },
+		{ LOCTEXT("KeyTool", "F  /  Clic droit"), LOCTEXT("ActTool", "Main gauche : prendre ou reposer le scanner") },
 		{ LOCTEXT("KeyJump", "Espace"), LOCTEXT("ActJump", "Sauter") },
 		{ LOCTEXT("KeyHelp", "H"), LOCTEXT("ActHelp", "Revoir ce briefing") },
 	};

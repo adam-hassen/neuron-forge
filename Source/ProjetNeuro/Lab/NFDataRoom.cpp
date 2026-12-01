@@ -344,6 +344,7 @@ ANFDataCapsule::ANFDataCapsule()
 
 	PieceType = ENFPieceType::DataCapsule;
 	bReturnHomeOnRelease = true;
+	CloseHoldOffset = FVector(62.f, 2.f, -20.f);
 
 	// Capsule de 14 cm de diamètre et ~30 cm de haut ; elle flotte, sans physique
 	Mesh->SetStaticMesh(CylinderMesh.Object);
@@ -477,9 +478,18 @@ FText ANFDataCapsule::GetDisplayName() const
 
 ANFDataRecycler* ANFDataCapsule::FindRecyclerInRange() const
 {
-	for (TActorIterator<ANFDataRecycler> It(GetWorld()); It; ++It)
+	return ANFDataRecycler::FindInRange(GetWorld(), GetActorLocation());
+}
+
+ANFDataRecycler* ANFDataRecycler::FindInRange(const UWorld* World, const FVector& Location)
+{
+	if (!World)
 	{
-		if (FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) <= It->IntakeRadius)
+		return nullptr;
+	}
+	for (TActorIterator<ANFDataRecycler> It(World); It; ++It)
+	{
+		if (FVector::Dist2D(It->GetActorLocation(), Location) <= It->IntakeRadius)
 		{
 			return *It;
 		}
@@ -581,10 +591,11 @@ ANFDataScanner::ANFDataScanner()
 
 	PieceType = ENFPieceType::Scanner;
 	bReturnHomeOnRelease = true;
+	bHeldInLeftHand = true;
 	GlowColor = FLinearColor(1.f, 0.85f, 0.2f);
 
 	Mesh->SetStaticMesh(CubeMesh.Object);
-	Mesh->SetRelativeScale3D(FVector(0.32f, 0.12f, 0.12f));
+	Mesh->SetRelativeScale3D(FVector(0.22f, 0.07f, 0.08f));	// appareil de poche : 22 x 7 x 8 cm
 	Mesh->SetSimulatePhysics(false);
 	SetFree();
 
@@ -629,7 +640,15 @@ void ANFDataScanner::OnReleased()
 {
 	HeldBy.Reset();
 	Beam->SetVisibility(false);
-	Super::OnReleased();
+	// Jeté dans le recycleur par erreur : le scanner n'est pas une donnée, il retourne sur son socle
+	if (ANFDataRecycler::FindInRange(GetWorld(), GetActorLocation()))
+	{
+		if (ANFPlayerController* PC = Cast<ANFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+		{
+			PC->ShowMessage(TEXT("Le scanner n'est pas une donnée : il retourne sur son socle."), FLinearColor(1.f, 0.85f, 0.35f), 4.f);
+		}
+	}
+	Super::OnReleased();	// retour à sa place (bReturnHomeOnRelease)
 }
 
 void ANFDataScanner::Tick(float DeltaSeconds)

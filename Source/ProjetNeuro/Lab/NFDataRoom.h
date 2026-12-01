@@ -217,6 +217,9 @@ public:
 	/** Avale la capsule. Faux si elle était déjà jetée. */
 	bool Accept(ANFDataCapsule* Capsule);
 
+	/** Recycleur dont la bouche est à portée de ce point (ou nullptr). */
+	static ANFDataRecycler* FindInRange(const UWorld* World, const FVector& Location);
+
 	/** Une capsule relâchée à moins de cette distance (horizontale) est avalée. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Recycler")
 	float IntakeRadius = 190.f;

@@ -755,7 +755,7 @@ def build_data_room(mats, sounds):
     scanner.set_editor_property("body_material", mats["Module"])
     scanner.set_editor_property("beam_material", mats["ScannerBeam"])
     _text("Scanner_Titre", (SCANNER_X - 40, SCANNER_Y, 175), "SCANNER", 20, (255, 225, 90), folder="Données")
-    _text("Scanner_Aide", (SCANNER_X - 40, SCANNER_Y, 150), "Prenez-le et visez le nuage :\nles résultats suspects clignotent", 11,
+    _text("Scanner_Aide", (SCANNER_X - 40, SCANNER_Y, 150), "Prenez-le (main gauche) et visez le nuage :\nles résultats suspects clignotent", 11,
           (220, 215, 190), folder="Données")
     _spot_light("Spot_Scanner", (SCANNER_X - 150, SCANNER_Y, DATA_HEIGHT - 30), -75.0, 1000.0, 700.0, 15.0, 30.0, (1.0, 0.95, 0.8))
 
@@ -773,6 +773,8 @@ def build_data_room(mats, sounds):
         ("- les capsules grises « ? » (valeurs manquantes)", 12, (230, 220, 200)),
         ("- une capsule de chaque doublon (deux superposées)", 12, (230, 220, 200)),
         ("- les étiquettes fausses (le scanner les fait clignoter)", 12, (230, 220, 200)),
+        ("Scanner dans la main gauche (clic droit / F pour le reposer),", 12, (255, 225, 120)),
+        ("capsule dans la main droite (E pour la jeter).", 12, (255, 225, 120)),
         ("Attention : ne jetez pas les bonnes données !", 13, (255, 150, 120)),
         ("DÉCOUPEZ : la machine, près de la porte de la Forge", 16, (255, 200, 120)),
     ]

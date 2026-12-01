@@ -90,8 +90,10 @@ void ANFPiece::ApplyAppearance()
 	}
 	const FLinearColor Color = (PieceType == ENFPieceType::ActivationCrystal) ? NFActivation::GetColor(Activation) : GlowColor;
 	Mesh->SetVectorParameterValueOnMaterials(TEXT("EmissiveColor"), FVector(Color));
-	Mesh->SetScalarParameterValueOnMaterials(ANFInteractableActor::HighlightParameterName, (bFocused || bHeld) ? 1.f : 0.f);
-	Mesh->SetRenderCustomDepth(bFocused || bHeld);
+	// Un outil tenu en main gauche ne s'illumine pas (il resterait en plein champ de vision)
+	const bool bHighlight = bFocused || (bHeld && !bHeldInLeftHand);
+	Mesh->SetScalarParameterValueOnMaterials(ANFInteractableActor::HighlightParameterName, bHighlight ? 1.f : 0.f);
+	Mesh->SetRenderCustomDepth(bHighlight);
 }
 
 FText ANFPiece::GetDisplayName() const
