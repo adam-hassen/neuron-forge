@@ -400,7 +400,80 @@ bool FNFGreenhouseRoomTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNFNeuronInspectionTest, "NeuronForge.Greenhouse.NeuronInspection", NFTestUtils::Flags)
+
+bool FNFNeuronInspectionTest::RunTest(const FString& Parameters)
+{
+	NFTestUtils::FScopedTestWorld TestWorld(TEXT("NFNeuronInspectionWorld"));
+	ANFNetworkBuilder* Builder = NFGreenhouseTests::SpawnGreenhouseBuilder(TestWorld.World, { { 5, ENFActivation::ReLU } });
+	const FTransform NotebookTransform(FVector(0.f, 1500.f, 300.f));
+	ANFLabNotebook* Notebook = TestWorld.World->SpawnActorDeferred<ANFLabNotebook>(ANFLabNotebook::StaticClass(), NotebookTransform);
+	Notebook->Builder = Builder;
+	Notebook->FinishSpawning(NotebookTransform);
+	UNFTrainerComponent* Trainer = Builder->GetTrainer();
+	Builder->StartTraining();
+	TestWorld.StepUntil([Trainer]() { return !Trainer->IsTraining(); }, 300);
+
+	// Viser un neurone de la couche cachée depuis 5 m devant lui
+	const FVector Neuron2 = Builder->GetNeuronWorldLocation(1, 2);
+	int32 Layer = INDEX_NONE, Neuron = INDEX_NONE;
+	TestTrue(TEXT("Le neurone visé est trouvé"), Builder->FindAimedNeuron(Neuron2 - FVector(500.f, 0.f, 0.f), FVector(1.f, 0.f, 0.f), Layer, Neuron));
+	TestEqual(TEXT("Couche cachée 1"), Layer, 0);
+	TestEqual(TEXT("Neurone 3"), Neuron, 2);
+	const FVector Input0 = Builder->GetNeuronWorldLocation(0, 0);
+	TestFalse(TEXT("Viser une entrée n'inspecte rien"), Builder->FindAimedNeuron(Input0 - FVector(500.f, 0.f, 0.f), FVector(1.f, 0.f, 0.f), Layer, Neuron)
+		&& FVector::Dist(Builder->GetNeuronWorldLocation(Layer + 1, Neuron), Input0) < 1.f);
+	TestFalse(TEXT("Viser à côté n'inspecte rien"), Builder->FindAimedNeuron(Neuron2 - FVector(500.f, 0.f, -400.f), FVector(1.f, 0.f, 0.f), Layer, Neuron));
+
+	// Le carnet trace la ligne de ce neurone : w1 * eau + w2 * lumière + b = 0 (entrées normalisées)
+	Builder->SetInspectedNeuron(0, 2);
+	Notebook->Redraw();
+	const FNFDenseLayer& Dense = Trainer->GetNetwork().GetLayers()[0];
+	const float W1 = Dense.GetWeight(2, 0), W2 = Dense.GetWeight(2, 1), B = Dense.Biases[2];
+	int32 Checked = 0, OnLine = 0;
+	for (float Water = 1.f; Water <= 9.f; Water += 1.f)
+	{
+		if (FMath::Abs(W2) < 1e-3f)
+		{
+			break;
+		}
+		const float X = Water / 5.f - 1.f;
+		const float Light = (-(B + W1 * X) / W2 + 1.f) * 5.f;
+		if (Light < 0.5f || Light > 9.5f)
+		{
+			continue;
+		}
+		++Checked;
+		bool bCyan = false;
+		for (float dW = -0.12f; dW <= 0.12f && !bCyan; dW += 0.04f)
+		{
+			for (float dL = -0.12f; dL <= 0.12f && !bCyan; dL += 0.04f)
+			{
+				bCyan = Notebook->GetBackgroundColorAt(Water + dW, Light + dL) == ANFLabNotebook::InspectionColor;
+			}
+		}
+		OnLine += bCyan ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("Neurone 3 : %d points de sa droite vérifiés, %d en cyan"), Checked, OnLine));
+	TestTrue(TEXT("Au moins 2 points de la droite dans le graphique"), Checked >= 2);
+	TestEqual(TEXT("La frontière cyan suit exactement la droite du neurone"), OnLine, Checked);
+	TestTrue(TEXT("Le carnet explique la ligne du neurone"), Notebook->GetStatusString().Contains(TEXT("ligne qu'il trace")));
+
+	// Couche plus profonde : la frontière n'est plus une droite, et le carnet le dit
+	Builder->SetConfiguration({ { 4, ENFActivation::ReLU }, { 4, ENFActivation::ReLU } }, 2);
+	TestFalse(TEXT("Nouvelle architecture : le neurone inspecté reste valide"), Builder->HasInspectedNeuron() && Builder->GetInspectedNeuron() >= 4);
+	Builder->SetInspectedNeuron(1, 0);
+	Notebook->Redraw();
+	TestTrue(TEXT("Couche 2 : le carnet dit que ce n'est plus une ligne droite"), Notebook->GetStatusString().Contains(TEXT("plus") )
+		&& Notebook->GetStatusString().Contains(TEXT("ligne droite")));
+	Builder->SetConfiguration({ { 3, ENFActivation::ReLU } }, 2);
+	TestFalse(TEXT("Neurone d'une couche disparue : inspection effacée"), Builder->HasInspectedNeuron());
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
+
 
 
 

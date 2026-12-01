@@ -123,6 +123,29 @@ void ANFNetworkBuilder::Tick(float DeltaSeconds)
 		bNeedsUpdate = true;
 	}
 
+	// Le joueur vise-t-il un neurone caché ? (la sélection reste, pour aller lire le carnet)
+	InspectTimer += DeltaSeconds;
+	if (InspectTimer >= 0.1f)
+	{
+		InspectTimer = 0.f;
+		if (const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			FVector ViewLocation;
+			FRotator ViewRotation;
+			PC->GetPlayerViewPoint(ViewLocation, ViewRotation);
+			int32 Layer, Neuron;
+			if (FindAimedNeuron(ViewLocation, ViewRotation.Vector(), Layer, Neuron) && (Layer != InspectedLayer || Neuron != InspectedNeuron))
+			{
+				SetInspectedNeuron(Layer, Neuron);
+				if (ANFPlayerController* NFPC = Cast<ANFPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+				{
+					NFPC->ShowMessage(FString::Printf(TEXT("Neurone %d de la couche %d sélectionné : regardez le carnet du labo."), Neuron + 1, Layer + 1),
+						FLinearColor(0.3f, 0.95f, 1.f), 4.f);
+				}
+			}
+		}
+	}
+
 	// Pendant l'entraînement, les poids changent en continu
 	VisualTimer += DeltaSeconds;
 	if (Trainer->IsTraining() && VisualTimer >= 1.f / VisualUpdateRate)
@@ -521,8 +544,99 @@ void ANFNetworkBuilder::ApplyConfigToTrainer()
 	DisplayedSample = 0;
 	SampleTimer = 0.f;
 
+	// Le neurone inspecté peut avoir disparu avec la nouvelle architecture
+	if (HasInspectedNeuron() && (!HiddenLayers.IsValidIndex(InspectedLayer) || InspectedNeuron >= HiddenLayers[InspectedLayer].NumNeurons))
+	{
+		InspectedLayer = InspectedNeuron = INDEX_NONE;
+		OnNeuronInspected.Broadcast();
+	}
+
 	RebuildVisualization();
 	OnNetworkChanged.Broadcast();
+}
+
+// ---------------------------------------------------------------------------
+// Inspection d'un neurone
+
+void ANFNetworkBuilder::SetInspectedNeuron(int32 Layer, int32 Neuron)
+{
+	if (!HiddenLayers.IsValidIndex(Layer) || Neuron < 0 || Neuron >= HiddenLayers[Layer].NumNeurons)
+	{
+		return;
+	}
+	InspectedLayer = Layer;
+	InspectedNeuron = Neuron;
+	UpdateVisualization();
+	OnNeuronInspected.Broadcast();
+}
+
+void ANFNetworkBuilder::ClearInspectedNeuron()
+{
+	InspectedLayer = InspectedNeuron = INDEX_NONE;
+	UpdateVisualization();
+	OnNeuronInspected.Broadcast();
+}
+
+FVector ANFNetworkBuilder::GetNeuronWorldLocation(int32 Column, int32 Index) const
+{
+	TArray<int32> Sizes;
+	GetColumnSizes(Sizes);
+	const FVector Local = GetNeuronLocation(Column, Index, Sizes.Num(), Sizes.IsValidIndex(Column) ? Sizes[Column] : 1);
+	return NeuronInstances ? NeuronInstances->GetComponentTransform().TransformPosition(Local) : GetActorTransform().TransformPosition(Local);
+}
+
+bool ANFNetworkBuilder::FindAimedNeuron(const FVector& Origin, const FVector& Direction, int32& OutLayer, int32& OutNeuron) const
+{
+	if (!Trainer || !NeuronInstances)
+	{
+		return false;
+	}
+	TArray<int32> Sizes;
+	GetColumnSizes(Sizes);
+	const FVector Dir = Direction.GetSafeNormal();
+	const float Radius = NeuronDiameter * 0.5f * NeuronInstances->GetComponentScale().GetMax();
+	float BestAlong = TNumericLimits<float>::Max();
+	bool bFound = false;
+	// Colonnes cachées seulement : ni les entrées (0), ni la sortie (dernière)
+	for (int32 c = 1; c + 1 < Sizes.Num(); ++c)
+	{
+		for (int32 n = 0; n < Sizes[c]; ++n)
+		{
+			const FVector ToNeuron = GetNeuronWorldLocation(c, n) - Origin;
+			const float Along = FVector::DotProduct(ToNeuron, Dir);
+			if (Along <= 0.f)
+			{
+				continue;
+			}
+			const float Miss = (ToNeuron - Dir * Along).Size();
+			if (Miss <= Radius * InspectionAimTolerance && Along < BestAlong)
+			{
+				BestAlong = Along;
+				OutLayer = c - 1;
+				OutNeuron = n;
+				bFound = true;
+			}
+		}
+	}
+	return bFound;
+}
+
+float ANFNetworkBuilder::EvaluateHiddenNeuron(int32 Layer, int32 Neuron, float InputA, float InputB)
+{
+	FNFNeuralNetwork& Network = Trainer->GetMutableNetwork();
+	if (!Network.GetLayers().IsValidIndex(Layer) || Network.GetNumInputs() != 2)
+	{
+		return 0.f;
+	}
+	const float Input[2] = { InputA, InputB };
+	Network.Forward(Input);
+	const FNFDenseLayer& Dense = Network.GetLayers()[Layer];
+	return Dense.A.IsValidIndex(Neuron) ? Dense.A[Neuron] : 0.f;
+}
+
+float ANFNetworkBuilder::GetActivationThreshold(int32 Layer) const
+{
+	return HiddenLayers.IsValidIndex(Layer) && HiddenLayers[Layer].Activation == ENFActivation::Sigmoid ? 0.5f : 0.f;
 }
 
 // ---------------------------------------------------------------------------
@@ -642,7 +756,12 @@ void ANFNetworkBuilder::UpdateVisualization()
 				Color = NFActivation::GetColor(Layer.Activation);
 				Value = Layer.A[n];
 			}
-			const float Intensity = 0.3f + 4.f * FMath::Clamp(FMath::Abs(Value), 0.f, 1.f);
+			float Intensity = 0.3f + 4.f * FMath::Clamp(FMath::Abs(Value), 0.f, 1.f);
+			if (c - 1 == InspectedLayer && n == InspectedNeuron)
+			{
+				Color = FLinearColor(0.85f, 1.f, 1.f);	// neurone inspecté : blanc lumineux
+				Intensity = 8.f;
+			}
 			const float Data[NumCustomData] = { Color.R, Color.G, Color.B, Intensity };
 			NeuronInstances->SetCustomData(Instance, MakeArrayView(Data, NumCustomData), false);
 		}

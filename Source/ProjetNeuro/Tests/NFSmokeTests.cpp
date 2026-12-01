@@ -490,6 +490,33 @@ bool FNFLabScreenshotsTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand(Shot(TEXT("CarnetFin"))));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
 
+	// Inspection d'un neurone : le joueur vise un neurone caché de l'hologramme, puis lit le carnet
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Builder]()
+	{
+		NFSmoke::Teleport(Character, FVector(250.f, -350.f, 100.f));
+		NFSmoke::LookAt(Character, Builder->GetNeuronWorldLocation(1, 2));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Builder]()
+	{
+		TestTrue(TEXT("Viser un neurone caché le sélectionne"), Builder->HasInspectedNeuron()
+			&& Builder->GetInspectedLayer() == 0 && Builder->GetInspectedNeuron() == 2);
+		NFSmoke::Capture(TEXT("HoloNeurone"));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character]()
+	{
+		NFSmoke::Teleport(Character, FVector(150.f, 1080.f, 100.f));
+		NFSmoke::LookAt(Character, FVector(750.f, 1080.f, 360.f));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand(Shot(TEXT("CarnetNeurone"))));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Builder]() { Builder->ClearInspectedNeuron(); return true; }));
+
 	// Les courbes d'apprentissage à la fin de l'entraînement
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Builder]()
 	{

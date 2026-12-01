@@ -27,6 +27,7 @@ enum class ENFConfigAction : uint8
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FNFOnNetworkChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FNFOnNeuronInspected);
 
 /**
  * Holotable du labo : le joueur y assemble son réseau de neurones et le voit en 3D.
@@ -80,6 +81,35 @@ public:
 
 	/** Vrai si les données viennent de la salle des données (et non du jeu par défaut). */
 	bool HasCustomTrainingData() const { return bCustomTrainingData; }
+
+	// --- Inspection d'un neurone caché (visé par le joueur sur l'hologramme) ---
+
+	/** Neurone caché inspecté : couche cachée (0 = première) et indice ; INDEX_NONE si aucun. */
+	int32 GetInspectedLayer() const { return InspectedLayer; }
+	int32 GetInspectedNeuron() const { return InspectedNeuron; }
+	bool HasInspectedNeuron() const { return InspectedLayer != INDEX_NONE; }
+
+	void SetInspectedNeuron(int32 Layer, int32 Neuron);
+	void ClearInspectedNeuron();
+
+	/** Neurone caché visé par ce rayon (centre à moins de InspectionAimTolerance rayons du rayon). */
+	bool FindAimedNeuron(const FVector& Origin, const FVector& Direction, int32& OutLayer, int32& OutNeuron) const;
+
+	/** Position monde d'un neurone (colonne 0 = entrées). */
+	FVector GetNeuronWorldLocation(int32 Column, int32 Index) const;
+
+	/** Sortie d'un neurone caché pour des entrées normalisées. */
+	float EvaluateHiddenNeuron(int32 Layer, int32 Neuron, float InputA, float InputB);
+
+	/** Le neurone est « allumé » au-dessus de ce seuil (0,5 pour Sigmoid, 0 sinon). */
+	float GetActivationThreshold(int32 Layer) const;
+
+	/** Tolérance de visée, en rayons de neurone. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Network", meta = (ClampMin = "1"))
+	float InspectionAimTolerance = 2.f;
+
+	UPROPERTY(BlueprintAssignable, Category = "Neuron Forge|Network")
+	FNFOnNeuronInspected OnNeuronInspected;
 
 	/** Remplace toute la configuration (tests, niveaux scénarisés). */
 	void SetConfiguration(const TArray<FNFLayerConfig>& InHiddenLayers, int32 InLearningRateIndex);
@@ -296,6 +326,9 @@ private:
 	int32 TrainingAttempts = 0;
 	bool bHasSucceeded = false;
 	bool bCustomTrainingData = false;
+	int32 InspectedLayer = INDEX_NONE;
+	int32 InspectedNeuron = INDEX_NONE;
+	float InspectTimer = 0.f;
 	FString SuccessArchitecture;
 	float SuccessLearningRate = 0.f;
 	FNFTrainingProgress SuccessProgress;

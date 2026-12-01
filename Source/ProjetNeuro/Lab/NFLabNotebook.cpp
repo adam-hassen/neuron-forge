@@ -157,6 +157,63 @@ void ANFLabNotebook::LayoutTexts()
 	Status->SetRelativeLocation(FVector(2.f, LegendLeftY, 150.f - Legend.Num() * 32.f - 30.f));
 }
 
+const FColor ANFLabNotebook::InspectionColor(60, 230, 255);
+
+FString ANFLabNotebook::GetStatusString() const
+{
+	return Status ? Status->Text.ToString() : FString();
+}
+
+void ANFLabNotebook::DrawInspectedNeuron()
+{
+	UNFTrainerComponent* Trainer = Builder ? Builder->GetTrainer() : nullptr;
+	if (!Trainer || !Builder->HasInspectedNeuron())
+	{
+		return;
+	}
+	const FNFDataset& Data = Trainer->GetDataset();
+	const int32 Layer = Builder->GetInspectedLayer();
+	const int32 Neuron = Builder->GetInspectedNeuron();
+	const float Threshold = Builder->GetActivationThreshold(Layer);
+
+	// Le neurone est-il « allumé » en chaque point du graphique ? (vrai réseau, entrées normalisées)
+	constexpr int32 Cells = 128;
+	TArray<bool> Active;
+	Active.SetNumUninitialized(Cells * Cells);
+	for (int32 j = 0; j < Cells; ++j)
+	{
+		for (int32 i = 0; i < Cells; ++i)
+		{
+			const float Water = (i + 0.5f) / Cells * 10.f;
+			const float Light = (j + 0.5f) / Cells * 10.f;
+			Active[j * Cells + i] = Builder->EvaluateHiddenNeuron(Layer, Neuron, Data.Normalize(Water), Data.Normalize(Light)) > Threshold;
+		}
+	}
+	auto IsActive = [&Active](int32 i, int32 j) { return Active[FMath::Clamp(j, 0, Cells - 1) * Cells + FMath::Clamp(i, 0, Cells - 1)]; };
+
+	for (int32 y = 0; y < TextureSize; ++y)
+	{
+		for (int32 x = 0; x < TextureSize; ++x)
+		{
+			const float U = (x + 0.5f) / TextureSize;
+			const float V = (y + 0.5f) / TextureSize;
+			const int32 i = FMath::Min(FMath::FloorToInt32(U * Cells), Cells - 1);
+			const int32 j = FMath::Min(FMath::FloorToInt32(V * Cells), Cells - 1);
+			const bool bHere = IsActive(i, j);
+			const bool bEdge = bHere != IsActive(i + 1, j) || bHere != IsActive(i, j + 1) || bHere != IsActive(i - 1, j) || bHere != IsActive(i, j - 1);
+			FColor& Pixel = Pixels[PixelIndex(U, V)];
+			if (bEdge)
+			{
+				Pixel = InspectionColor;
+			}
+			else if (bHere && ((x + y) / 3) % 4 == 0)
+			{
+				Pixel = LerpColor(Pixel, InspectionColor, 0.45f);	// hachures : côté où le neurone s'allume
+			}
+		}
+	}
+}
+
 void ANFLabNotebook::BeginPlay()
 {
 	Super::BeginPlay();
@@ -172,6 +229,7 @@ void ANFLabNotebook::BeginPlay()
 	if (Builder)
 	{
 		Builder->OnNetworkChanged.AddUniqueDynamic(this, &ANFLabNotebook::HandleNetworkChanged);
+		Builder->OnNeuronInspected.AddUniqueDynamic(this, &ANFLabNotebook::HandleNetworkChanged);
 	}
 	LayoutTexts();
 	EnsureTexture();
@@ -325,6 +383,8 @@ void ANFLabNotebook::Redraw()
 			Pixels[PixelIndex(U, V)] = Color;
 		}
 	}
+	// Neurone visé sur l'hologramme : sa frontière à lui seul
+	DrawInspectedNeuron();
 	Background = Pixels;
 
 	// 2) Points : les expériences, entourées de blanc si le modèle se trompe
@@ -367,6 +427,13 @@ void ANFLabNotebook::Redraw()
 		case ENFTrainingState::Failed:
 			Text = FString::Printf(TEXT("Raté : %d erreurs sur %d plantes.\nChangez le modèle et réessayez !"), MistakeCount, Data.Num());
 			break;
+		}
+		if (Builder->HasInspectedNeuron())
+		{
+			const int32 Layer = Builder->GetInspectedLayer();
+			Text = Layer == 0
+				? FString::Printf(TEXT("Neurone %d de la couche 1 : en cyan,\nla ligne qu'il trace à lui seul (hachures :\ncôté où il s'allume). Le modèle combine\nles lignes de ses neurones pour entourer l'îlot."), Builder->GetInspectedNeuron() + 1)
+				: FString::Printf(TEXT("Neurone %d de la couche %d : il combine\nles lignes de la couche précédente,\nsa frontière (en cyan) n'est donc plus\nune ligne droite."), Builder->GetInspectedNeuron() + 1, Layer + 1);
 		}
 		Status->SetText(FText::FromString(Text));
 	}

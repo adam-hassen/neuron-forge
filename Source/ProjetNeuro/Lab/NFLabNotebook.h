@@ -53,6 +53,12 @@ public:
 
 	UTexture2D* GetChartTexture() const { return ChartTexture; }
 
+	/** Texte d'état affiché sous la légende (tests). */
+	FString GetStatusString() const;
+
+	/** Couleur de la frontière d'un neurone inspecté. */
+	static const FColor InspectionColor;
+
 	/** Holotable observée. Si vide, la première holotable du niveau est utilisée. */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Neuron Forge|Notebook")
 	TObjectPtr<ANFNetworkBuilder> Builder;
@@ -93,6 +99,9 @@ public:
 protected:
 	UFUNCTION()
 	void HandleNetworkChanged();
+
+	/** Frontière (cyan) et côté « allumé » (hachures) du neurone inspecté, sur le fond. */
+	void DrawInspectedNeuron();
 
 	void LayoutTexts();
 	void EnsureTexture();
