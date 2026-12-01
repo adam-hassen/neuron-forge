@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "UI/SNFEndScreenWidget.h"
 #include "NFPlayerController.generated.h"
 
 class ANFHUD;
@@ -50,6 +51,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Neuron Forge|UI")
 	bool IsEndScreenOpen() const { return EndScreenWidget.IsValid(); }
 
+	/** Bilan affiché sur le dernier écran de fin. */
+	const FNFMissionSummary& GetLastSummary() const { return LastSummary; }
+
 	/** Appelé par la zone de sortie : affiche le bilan de mission après un court délai. */
 	void HandleLevelCompleted();
 
@@ -87,4 +91,6 @@ private:
 	/** Temps de jeu (hors pause) au début de la mission, pour la durée affichée en fin de niveau. */
 	float MissionStartTime = 0.f;
 	FTimerHandle EndScreenTimer;
+
+	FNFMissionSummary LastSummary;
 };

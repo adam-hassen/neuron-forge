@@ -310,15 +310,15 @@ TSharedRef<SWidget> SNFIntroWidget::BuildWelcomePage()
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				MakeParagraph(LOCTEXT("WelcomeBody1",
-					"Vous êtes ingénieur·e en intelligence artificielle. La serre du labo a besoin d'aide : il faut un modèle "
-					"capable de prédire si une plante va survivre selon l'eau et la lumière qu'elle reçoit. La porte de "
-					"sécurité ne s'ouvrira que devant un modèle assez fiable."), 17)
+					"Vous êtes ingénieur·e en intelligence artificielle. La serre du labo a besoin d'un modèle capable de "
+					"prédire si une plante va survivre selon l'eau et la lumière qu'elle reçoit. Vous allez suivre tout le "
+					"chemin d'un vrai projet : préparer les données, construire et entraîner le modèle, le vérifier, puis l'utiliser."), 17)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
 			[
 				MakeParagraph(LOCTEXT("WelcomeBody2",
-					"Votre outil : la Forge. Vous y assemblez de vos mains un réseau de neurones, pièce par pièce, et l'hologramme "
-					"géant le reconstruit en direct. Puis vous l'entraînez et le regardez apprendre en temps réel."), 17)
+					"Trois salles, trois étapes : la Salle des données (trier et découper les expériences), la Forge (assembler "
+					"de vos mains un réseau de neurones et le regarder apprendre), puis la Serre (le modèle décide quelles plantes poussent)."), 17)
 			]
 		]
 		+ SHorizontalBox::Slot().FillWidth(0.85f)
@@ -334,11 +334,11 @@ TSharedRef<SWidget> SNFIntroWidget::BuildWelcomePage()
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 				[
-					MakeText(LOCTEXT("ObjectiveValue", "95 %"), 64, NFUI::Accent, TEXT("Bold"))
+					MakeText(LOCTEXT("ObjectiveValue", "88 %"), 64, NFUI::Accent, TEXT("Bold"))
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					MakeText(LOCTEXT("ObjectiveLabel", "de bonnes prédictions sur les 160 plantes"), 16, NFUI::Text)
+					MakeText(LOCTEXT("ObjectiveLabel", "de bonnes réponses sur des plantes que le modèle n'a jamais vues"), 16, NFUI::Text)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
 				[
@@ -349,15 +349,15 @@ TSharedRef<SWidget> SNFIntroWidget::BuildWelcomePage()
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 18.f, 0.f, 0.f)
 				[
-					MakeSwatch(NFUI::Success, LOCTEXT("Reward1", "Récompense : la porte de la serre s'ouvre"))
+					MakeSwatch(NFUI::Success, LOCTEXT("Reward1", "Données propres et découpées : la porte de la Forge s'ouvre"))
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 				[
-					MakeSwatch(NFUI::Warning, LOCTEXT("Reward2", "Ensuite : votre modèle fait pousser les 36 plantes de la serre"))
+					MakeSwatch(NFUI::Warning, LOCTEXT("Reward2", "Modèle validé : la serre s'ouvre, il fait pousser 36 plantes"))
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)
 				[
-					MakeSwatch(NFUI::Accent, LOCTEXT("Reward3", "Durée : 5 à 10 minutes"))
+					MakeSwatch(NFUI::Accent, LOCTEXT("Reward3", "Durée : 10 à 15 minutes"))
 				]
 			]
 		];
@@ -435,8 +435,9 @@ TSharedRef<SWidget> SNFIntroWidget::BuildProblemPage()
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				MakeParagraph(LOCTEXT("ProblemBody1",
-					"Le labo a fait pousser 160 plantes en changeant deux réglages : la quantité d'eau et la quantité "
-					"de lumière (de 0 à 10). Pour chacune, on a noté si elle a survécu ou si elle est morte."), 17)
+					"Le labo a fait 200 expériences en changeant deux réglages : la quantité d'eau et la quantité de lumière "
+					"(de 0 à 10). Pour chacune, on a noté si la plante a survécu. Attention : certaines fiches sont abîmées "
+					"(valeur impossible, valeur oubliée, fiche en double, résultat mal noté)."), 17)
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
 			[
@@ -462,33 +463,34 @@ TSharedRef<SWidget> SNFIntroWidget::BuildMissionPage()
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MakeEyebrow(LOCTEXT("MissionEyebrow", "VOTRE MISSION EN 3 ÉTAPES"))
+			MakeEyebrow(LOCTEXT("MissionEyebrow", "LE CYCLE D'UN PROJET EN 3 ÉTAPES"))
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 26.f)
 		[
-			MakeText(LOCTEXT("MissionTitle", "Concevoir, entraîner, tester"), 36, NFUI::Text, TEXT("Bold"))
+			MakeText(LOCTEXT("MissionTitle", "Préparer, entraîner, utiliser"), 36, NFUI::Text, TEXT("Bold"))
 		]
 		+ SVerticalBox::Slot().FillHeight(1.f)
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 14.f, 0.f)
 			[
-				MakeStepCard(1, LOCTEXT("Step1Title", "Concevoir"),
-					LOCTEXT("Step1Body", "Dans l'atelier, prenez les pièces avec E et assemblez-les sur la Forge : un module = une couche "
-						"cachée, une orbe posée autour = un neurone, un cristal planté dessus = l'activation. Le levier règle "
-						"le taux d'apprentissage."), NFUI::Accent)
+				MakeStepCard(1, LOCTEXT("Step1Title", "Préparer les données"),
+					LOCTEXT("Step1Body", "Dans la Salle des données, visez une capsule pour lire sa fiche et jetez au recycleur "
+						"les fiches abîmées. La machine découpe ensuite le reste : Entraînement pour apprendre, "
+						"Validation pour vérifier."), NFUI::Accent)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(7.f, 0.f)
 			[
-				MakeStepCard(2, LOCTEXT("Step2Title", "Entraîner"),
-					LOCTEXT("Step2Body", "Marchez sur le disque lumineux « ENTRAÎNER ». Sur le carnet du labo, regardez la zone "
-						"verte se dessiner : c'est là où le modèle pense que la plante survit. Un bon modèle réussit en 10 à 30 secondes."), NFUI::Warning)
+				MakeStepCard(2, LOCTEXT("Step2Title", "Construire et entraîner"),
+					LOCTEXT("Step2Body", "Dans la Forge, prenez les pièces avec E : un module = une couche, une orbe = un neurone, un "
+						"cristal = l'activation. Marchez sur le disque « ENTRAÎNER » et suivez les deux courbes. Visez un neurone "
+						"de l'hologramme pour voir sa ligne dans le carnet."), NFUI::Warning)
 			]
 			+ SHorizontalBox::Slot().FillWidth(1.f).Padding(14.f, 0.f, 0.f, 0.f)
 			[
-				MakeStepCard(3, LOCTEXT("Step3Title", "Valider et tester"),
-					LOCTEXT("Step3Body", "À 95 % de bonnes prédictions, la porte s'ouvre. Testez votre modèle sur le pot de plante, puis "
-						"entrez dans la serre : il décide quelles plantes poussent. Échec ? Lisez le conseil et réessayez."), NFUI::Success)
+				MakeStepCard(3, LOCTEXT("Step3Title", "Vérifier et utiliser"),
+					LOCTEXT("Step3Body", "À 88 % sur la validation, le modèle est validé et la porte de la serre s'ouvre. Testez-le sur "
+						"le pot de plante, puis entrez dans la serre : il décide quelles plantes poussent."), NFUI::Success)
 			]
 		];
 }
@@ -515,7 +517,7 @@ TSharedRef<SWidget> SNFIntroWidget::BuildControlsPage()
 	const TPair<FText, FText> Bindings[] = {
 		{ LOCTEXT("KeyMove", "Z Q S D"), LOCTEXT("ActMove", "Se déplacer") },
 		{ LOCTEXT("KeyLook", "Souris"), LOCTEXT("ActLook", "Regarder") },
-		{ LOCTEXT("KeyUse", "E  /  Clic"), LOCTEXT("ActUse", "Prendre, poser, insérer, tirer le levier") },
+		{ LOCTEXT("KeyUse", "E  /  Clic"), LOCTEXT("ActUse", "Prendre, poser, jeter, insérer, tirer un levier") },
 		{ LOCTEXT("KeyJump", "Espace"), LOCTEXT("ActJump", "Sauter") },
 		{ LOCTEXT("KeyHelp", "H"), LOCTEXT("ActHelp", "Revoir ce briefing") },
 	};

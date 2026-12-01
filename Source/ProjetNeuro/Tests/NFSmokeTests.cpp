@@ -15,7 +15,9 @@
 #include "Interaction/NFGrabberComponent.h"
 #include "Interaction/NFInteractorComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Lab/NFDataRoom.h"
 #include "Lab/NFExitTrigger.h"
+#include "Lab/NFSplitMachine.h"
 #include "Lab/NFGreenhouse.h"
 #include "Lab/NFGreenhousePlant.h"
 #include "Lab/NFFloorButton.h"
@@ -179,6 +181,141 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 
 	// Laisse les pièces se poser sur les établis et la caméra se mettre en place
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.f));
+
+	// 0) Salle des données : le joueur y commence
+	ANFDataRoom* Room = NFSmoke::FindActor<ANFDataRoom>(World);
+	ANFDataRecycler* Recycler = NFSmoke::FindActor<ANFDataRecycler>(World);
+	ANFDataScanner* Scanner = NFSmoke::FindActor<ANFDataScanner>(World);
+	ANFSplitMachine* Machine = NFSmoke::FindActor<ANFSplitMachine>(World);
+	ANFSplitLever* SplitLever = NFSmoke::FindActor<ANFSplitLever>(World);
+	ANFLabDoor* ForgeDoor = nullptr;
+	for (TActorIterator<ANFLabDoor> It(World); It; ++It)
+	{
+		ForgeDoor = It->bOpenOnTrainingSuccess ? ForgeDoor : *It;
+	}
+	if (!TestNotNull(TEXT("Salle des données"), Room) || !TestNotNull(TEXT("Recycleur"), Recycler) || !TestNotNull(TEXT("Scanner"), Scanner)
+		|| !TestNotNull(TEXT("Machine de découpage"), Machine) || !TestNotNull(TEXT("Levier de découpage"), SplitLever)
+		|| !TestNotNull(TEXT("Porte de la Forge"), ForgeDoor))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Le joueur commence dans la salle des données"), Character->GetActorLocation().X < -2300.f);
+	TestFalse(TEXT("Porte de la Forge fermée au départ"), ForgeDoor->IsOpen());
+
+	// Viser une capsule (valeur impossible), la prendre, la jeter au recycleur
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character]()
+	{
+		const FNFExperimentSet& Set = Room->GetExperiments();
+		int32 Target = INDEX_NONE;
+		for (int32 i = 0; i < Set.Num() && Target == INDEX_NONE; ++i)
+		{
+			Target = Set.Experiments[i].Defect == ENFDataDefect::Impossible ? i : INDEX_NONE;
+		}
+		ANFDataCapsule* Capsule = Room->GetCapsule(Target);
+		// On l'approche depuis l'extérieur du nuage (les capsules hors échelle sont au bord)
+		const FVector CloudCenter = Room->GetActorTransform().TransformPosition(FVector(5.f * Room->CellSize, 5.f * Room->CellSize, 0.f));
+		FVector Away = Capsule->GetActorLocation() - CloudCenter;
+		Away.Z = 0.f;
+		NFSmoke::Teleport(Character, Capsule->GetActorLocation() + Away.GetSafeNormal() * 160.f - FVector(0.f, 0.f, Capsule->GetActorLocation().Z - 100.f));
+		TestTrue(TEXT("Viser la capsule et appuyer sur E la prend"), NFSmoke::AimAndInteract(Character, Capsule));
+		TestTrue(TEXT("La capsule est tenue"), Character->GetGrabber()->GetHeldPiece() == Capsule);
+		TestTrue(TEXT("Sa fiche signale la valeur impossible"), Room->GetCardLines(Target).ContainsByPredicate(
+			[](const FNFCardLine& Line) { return Line.Text.Contains(TEXT("impossible")); }));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Recycler]()
+	{
+		NFSmoke::Teleport(Character, Recycler->GetActorLocation() + FVector(0.f, -170.f, 100.f));
+		NFSmoke::LookAt(Character, Recycler->GetActorLocation() + FVector(0.f, 0.f, 60.f));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.6f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character]()
+	{
+		Character->GetGrabber()->Drop();
+		TestEqual(TEXT("Capsule jetée au recycleur : 39 défauts restants"), Room->GetRemainingDefects(), 39);
+		TestEqual(TEXT("Aucune bonne donnée jetée"), Room->GetGoodDataThrown(), 0);
+		return true;
+	}));
+
+	// Le scanner : on le prend et on vise une étiquette fausse, qui clignote
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Character, Scanner]()
+	{
+		NFSmoke::Teleport(Character, Scanner->GetActorLocation() + FVector(-150.f, 0.f, -12.f));
+		TestTrue(TEXT("Prendre le scanner"), NFSmoke::AimAndInteract(Character, Scanner));
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Room, Character]()
+	{
+		const FNFExperimentSet& Set = Room->GetExperiments();
+		for (int32 i = 0; i < Set.Num(); ++i)
+		{
+			if (Set.Experiments[i].Defect == ENFDataDefect::WrongLabel && Set.ContradictsNeighbors(i, Room->GetKeptIndices()))
+			{
+				const FVector Target = Room->GetCapsule(i)->GetActorLocation();
+				NFSmoke::Teleport(Character, FVector(Target.X - 400.f, Target.Y, 100.f));
+				NFSmoke::LookAt(Character, Target);
+				break;
+			}
+		}
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.8f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Room, Character, Scanner]()
+	{
+		int32 Flagged = 0;
+		for (const TObjectPtr<ANFDataCapsule>& Capsule : Room->GetCapsules())
+		{
+			Flagged += (Capsule->IsFlagged() && Room->GetExperiment(Capsule->GetExperimentIndex()).Defect == ENFDataDefect::WrongLabel) ? 1 : 0;
+		}
+		TestTrue(TEXT("Le scanner fait clignoter l'étiquette fausse visée"), Flagged >= 1);
+		Character->GetGrabber()->Drop();
+		TestTrue(TEXT("Le scanner relâché retourne sur son socle"), Scanner->IsReturningHome() || Scanner->GetActorLocation().Equals(Scanner->GetHomeTransform().GetLocation(), 2.f));
+
+		// Le reste du nettoyage, directement (la prise en main a été vérifiée ci-dessus)
+		for (int32 i = 0; i < Room->GetExperiments().Num(); ++i)
+		{
+			if (Room->IsDefectRemaining(i))
+			{
+				Room->Recycle(i);
+			}
+		}
+		TestEqual(TEXT("Tous les défauts retirés"), Room->GetRemainingDefects(), 0);
+		return true;
+	}));
+
+	// Levier : un tour complet (80/20, 90/10, petit lot, 60/40, retour à 70/30), puis découpage animé
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Character, SplitLever, Machine]()
+	{
+		NFSmoke::Teleport(Character, SplitLever->GetActorLocation() + FVector(-170.f, 0.f, 100.f));
+		for (int32 i = 0; i < 5; ++i)
+		{
+			TestTrue(TEXT("Tirer le levier de découpage"), NFSmoke::AimAndInteract(Character, SplitLever));
+		}
+		TestEqual(TEXT("Un tour complet du levier revient à 70 / 30"), Machine->GetModeLabel(), FString(TEXT("70 / 30")));
+		NFSmoke::Teleport(Character, Machine->GetActorLocation() + FVector(-220.f, 0.f, 100.f));
+		TestTrue(TEXT("Viser la machine et appuyer sur E lance le découpage"), NFSmoke::AimAndInteract(Character, Machine));
+		TestTrue(TEXT("Les tapis tournent"), Machine->IsRunning());
+		return true;
+	}));
+	const double DataStart = FPlatformTime::Seconds();
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Machine, ForgeDoor, Builder, DataStart]()
+	{
+		if (Machine->IsSplitDone() && ForgeDoor->IsOpen())
+		{
+			TestEqual(TEXT("La Forge apprend sur le bac Entraînement"), Builder->GetTrainer()->GetDataset().Num(), Machine->GetTrainCount());
+			TestEqual(TEXT("La Forge vérifie sur le bac Validation"), Builder->GetTrainer()->GetValidationDataset().Num(), Machine->GetValidationCount());
+			AddInfo(FString::Printf(TEXT("Découpage %s : %d / %d, porte de la Forge ouverte"), *Machine->GetAppliedModeLabel(),
+				Machine->GetTrainCount(), Machine->GetValidationCount()));
+			return true;
+		}
+		if (FPlatformTime::Seconds() - DataStart > 20.0)
+		{
+			AddError(TEXT("Le découpage ou la porte de la Forge n'a pas abouti"));
+			return true;
+		}
+		return false;
+	}));
 
 	// 1) Assemblage sur la Forge : 1 module, 5 orbes, 1 cristal ReLU
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, World, Character, Forge, Builder]()
@@ -364,7 +501,7 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 			AddInfo(TEXT("Niveau terminé"));
 			return true;
 		}
-		if (FPlatformTime::Seconds() - StartTime > 110.0)
+		if (FPlatformTime::Seconds() - StartTime > 120.0)
 		{
 			AddError(TEXT("La zone de sortie n'a pas détecté le joueur"));
 			return true;
@@ -376,10 +513,14 @@ bool FNFLabSmokeTest::RunTest(const FString& Parameters)
 		if (PC->IsEndScreenOpen())
 		{
 			AddInfo(TEXT("Écran de fin affiché"));
+			const FNFMissionSummary& Summary = PC->GetLastSummary();
+			TestEqual(TEXT("Écran de fin : 40 défauts retirés"), Summary.DefectsRemoved, 40);
+			TestEqual(TEXT("Écran de fin : découpage 70 / 30"), Summary.SplitLabel, FString(TEXT("70 / 30")));
+			TestTrue(TEXT("Écran de fin : précision de validation"), Summary.ValidationAccuracy >= 0.88f);
 			PC->CloseOverlays();
 			return true;
 		}
-		if (FPlatformTime::Seconds() - StartTime > 120.0)
+		if (FPlatformTime::Seconds() - StartTime > 130.0)
 		{
 			AddError(TEXT("L'écran de fin ne s'est pas affiché"));
 			return true;

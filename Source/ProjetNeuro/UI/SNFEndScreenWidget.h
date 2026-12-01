@@ -15,6 +15,18 @@ struct FNFMissionSummary
 	int32 Attempts = 0;
 	float FinalLoss = 0.f;
 	float Seconds = 0.f;
+	/** Précision sur le bac Validation au moment de la réussite (-1 sans validation). */
+	float ValidationAccuracy = -1.f;
+	/** Qualité des données : défauts retirés / au départ, défauts restants, bonnes données jetées. */
+	int32 DefectsRemoved = 0;
+	int32 DefectsTotal = 0;
+	int32 DefectsRemaining = 0;
+	int32 GoodDataThrown = 0;
+	bool bHasDataRoom = false;
+	/** Découpage envoyé à la Forge. */
+	FString SplitLabel;
+	int32 TrainCount = 0;
+	int32 ValidationCount = 0;
 };
 
 /** Écran « Mission accomplie » : bilan, leçon retenue, boutons Rejouer / Quitter. */
@@ -35,6 +47,7 @@ public:
 
 private:
 	TSharedRef<SWidget> MakeStat(const FText& Label, const FText& Value, const FLinearColor& Color) const;
+	TSharedRef<SWidget> MakeDetailCard(const FText& Label, const FText& Value, const FText& Detail, const FLinearColor& Color) const;
 
 	FSimpleDelegate OnReplay;
 	FSimpleDelegate OnQuit;
@@ -45,6 +58,8 @@ class ANFNetworkBuilder;
 class ANFExitTrigger;
 class ANFPlantPot;
 class ANFGreenhouse;
+class ANFDataRoom;
+class ANFSplitMachine;
 
 /**
  * Panneau d'objectifs en haut à gauche pendant la partie :
@@ -58,12 +73,14 @@ public:
 		SLATE_ARGUMENT(TWeakObjectPtr<ANFExitTrigger>, Exit)
 		SLATE_ARGUMENT(TWeakObjectPtr<ANFPlantPot>, Pot)
 		SLATE_ARGUMENT(TWeakObjectPtr<ANFGreenhouse>, Greenhouse)
+		SLATE_ARGUMENT(TWeakObjectPtr<ANFDataRoom>, DataRoom)
+		SLATE_ARGUMENT(TWeakObjectPtr<ANFSplitMachine>, SplitMachine)
 	SLATE_END_ARGS()
 
 	void Construct(const FArguments& InArgs);
 
 private:
-	enum class EObjective : uint8 { Design, Train, Validate, TestPlant, Greenhouse, Exit };
+	enum class EObjective : uint8 { Clean, Split, Design, Train, Validate, TestPlant, Greenhouse, Exit };
 
 	bool IsDone(EObjective Objective) const;
 	bool IsCurrent(EObjective Objective) const;
@@ -73,4 +90,6 @@ private:
 	TWeakObjectPtr<ANFExitTrigger> Exit;
 	TWeakObjectPtr<ANFPlantPot> Pot;
 	TWeakObjectPtr<ANFGreenhouse> Greenhouse;
+	TWeakObjectPtr<ANFDataRoom> DataRoom;
+	TWeakObjectPtr<ANFSplitMachine> SplitMachine;
 };

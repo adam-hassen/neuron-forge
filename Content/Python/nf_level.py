@@ -431,18 +431,18 @@ def build_help_panel(mats):
     _frame("Cadre_Aide", x, y, z, 520, 300, mats)
     text_x = x - 8
     left = y - 240
-    _text("Aide_Titre", (text_x, y, z + 125), "MODE D'EMPLOI", 16, folder="Gameplay/Aide")
+    _text("Aide_Titre", (text_x, y, z + 125), "2. LA FORGE : MODE D'EMPLOI", 16, folder="Gameplay/Aide")
     lines = [
         ("1. À l'atelier, visez une pièce et appuyez sur E pour la prendre", (220, 235, 255)),
         ("2. Insérez un module de couche dans une fente de la Forge", (220, 235, 255)),
         ("3. Posez des orbes autour du module : 1 orbe = 1 neurone", (220, 235, 255)),
         ("4. Plantez un cristal sur le module pour choisir l'activation", (220, 235, 255)),
-        ("5. Tirez le levier pour régler le taux d'apprentissage", (220, 235, 255)),
-        ("6. Marchez sur le bouton au sol : l'entraînement démarre", (220, 235, 255)),
-        ("7. Sur le carnet du labo, regardez la zone verte se dessiner", (220, 235, 255)),
-        ("8. À 95 % de réussite, testez une plante près de la porte", (220, 235, 255)),
-        ("Sans cristal, un module est Linear (ligne droite).", (170, 190, 210)),
-        ("Pour retirer une pièce, visez-la et appuyez sur E.", (170, 190, 210)),
+        ("5. Marchez sur le bouton au sol : l'entraînement démarre", (220, 235, 255)),
+        ("6. Suivez les deux courbes : entraînement (bleu), validation (orange)", (220, 235, 255)),
+        ("7. Visez un neurone de l'hologramme : sa ligne s'affiche au carnet", (220, 235, 255)),
+        ("8. À 88 % sur la validation, testez une plante puis entrez dans la serre", (220, 235, 255)),
+        ("Le modèle n'apprend que sur le bac Entraînement.", (170, 190, 210)),
+        ("Le levier règle le taux d'apprentissage. Sans cristal : ligne droite.", (170, 190, 210)),
         ("H : revoir le briefing", (170, 190, 210)),
     ]
     for i, (line, color) in enumerate(lines):
@@ -761,8 +761,8 @@ def build_data_room(mats, sounds):
 
     # Mode d'emploi de la salle, à gauche du joueur, derrière le scanner
     hx, hy = -4300.0, -1000.0
-    _box("Aide_Donnees_Panneau", (hx + 6, hy, 300), (4, 560, 330), mats["Console"], "Données/Aide")
-    _frame("Aide_Donnees_Cadre", hx + 4, hy, 300, 580, 350, mats)
+    _box("Aide_Donnees_Panneau", (hx + 6, hy, 285), (4, 560, 430), mats["Console"], "Données/Aide")
+    _frame("Aide_Donnees_Cadre", hx + 4, hy, 285, 580, 450, mats)
     lines = [
         ("1. LES DONNÉES DE LA SERRE", 20, (140, 220, 255)),
         ("Chaque capsule est une expérience :", 13, (220, 230, 240)),
@@ -774,8 +774,9 @@ def build_data_room(mats, sounds):
         ("- une capsule de chaque doublon (deux superposées)", 12, (230, 220, 200)),
         ("- les étiquettes fausses (le scanner les fait clignoter)", 12, (230, 220, 200)),
         ("Attention : ne jetez pas les bonnes données !", 13, (255, 150, 120)),
+        ("DÉCOUPEZ : la machine, près de la porte de la Forge", 16, (255, 200, 120)),
     ]
-    z = 440
+    z = 475
     for i, (text, size, color) in enumerate(lines):
         _text("Aide_Donnees_{}".format(i), (hx, hy, z), text, size, color, folder="Données/Aide")
         z -= 30 if size < 16 else 36

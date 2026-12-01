@@ -462,12 +462,17 @@ void ANFNetworkBuilder::HandleTrainerStateChanged(ENFTrainingState NewState)
 		SuccessArchitecture = DescribeNetwork();
 		SuccessLearningRate = GetLearningRate();
 		SuccessProgress = Trainer->GetProgress();
+		if (Trainer->HasValidation())
+		{
+			SuccessProgress.ValidationAccuracy = Trainer->GetSmoothedValidationAccuracy();
+		}
 		ShowPlayerMessage(FString::Printf(TEXT("Modèle validé en %d epochs !"), Trainer->GetProgress().Epoch),
 			FLinearColor(0.2f, 1.f, 0.4f));
 	}
 	else if (NewState == ENFTrainingState::Failed)
 	{
-		ShowPlayerMessage(TEXT("Échec : précision cible non atteinte."), FLinearColor(1.f, 0.35f, 0.2f));
+		ShowPlayerMessage(Trainer->HasValidation() ? TEXT("Échec : la validation n'atteint pas l'objectif.") : TEXT("Échec : précision cible non atteinte."),
+			FLinearColor(1.f, 0.35f, 0.2f));
 		if (TrainingFailedSound)
 		{
 			UGameplayStatics::PlaySoundAtLocation(this, TrainingFailedSound, GetActorLocation());

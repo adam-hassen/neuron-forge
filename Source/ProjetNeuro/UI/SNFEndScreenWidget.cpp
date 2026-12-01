@@ -5,6 +5,8 @@
 #include "Lab/NFNetworkBuilder.h"
 #include "Lab/NFPlantPot.h"
 #include "Lab/NFGreenhouse.h"
+#include "Lab/NFDataRoom.h"
+#include "Lab/NFSplitMachine.h"
 #include "UI/NFUIStyle.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBackgroundBlur.h"
@@ -64,7 +66,7 @@ void SNFEndScreenWidget::Construct(const FArguments& InArgs)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
 						SNew(STextBlock)
-						.Text(LOCTEXT("Subtitle", "Votre modèle sait prédire si une plante survit : il a fait pousser la serre du labo."))
+						.Text(LOCTEXT("Subtitle", "Des données triées, un modèle vérifié sur des plantes jamais vues : il a fait pousser la serre du labo."))
 						.Font(NFUI::Font(16)).ColorAndOpacity(NFUI::Muted)
 					]
 
@@ -76,13 +78,14 @@ void SNFEndScreenWidget::Construct(const FArguments& InArgs)
 						[
 							MakeStat(LOCTEXT("StatArchi", "ARCHITECTURE"), FText::FromString(Summary.Architecture), NFUI::Accent)
 						]
-						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f)
+						+ SHorizontalBox::Slot().FillWidth(1.2f).Padding(8.f, 0.f)
 						[
-							MakeStat(LOCTEXT("StatAccuracy", "RÉUSSITE"), FText::FromString(FString::Printf(TEXT("%.0f %%"), Summary.Accuracy * 100.f)), NFUI::Success)
+							MakeStat(LOCTEXT("StatAccuracy", "ENTRAÎNEMENT"), FText::FromString(FString::Printf(TEXT("%.0f %%"), Summary.Accuracy * 100.f)), NFUI::Accent)
 						]
-						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f)
+						+ SHorizontalBox::Slot().FillWidth(1.2f).Padding(8.f, 0.f)
 						[
-							MakeStat(LOCTEXT("StatEpochs", "TOURS"), FText::AsNumber(Summary.Epochs), NFUI::Text)
+							MakeStat(LOCTEXT("StatValidation", "VALIDATION"), FText::FromString(Summary.ValidationAccuracy >= 0.f
+								? FString::Printf(TEXT("%.0f %%"), Summary.ValidationAccuracy * 100.f) : FString(TEXT("-"))), NFUI::Success)
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f)
 						[
@@ -91,6 +94,30 @@ void SNFEndScreenWidget::Construct(const FArguments& InArgs)
 						+ SHorizontalBox::Slot().FillWidth(1.4f).Padding(8.f, 0.f, 0.f, 0.f)
 						[
 							MakeStat(LOCTEXT("StatTime", "DURÉE"), Duration, NFUI::Success)
+						]
+					]
+
+					// Données et découpage
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 16.f, 0.f, 0.f)
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(0.f, 0.f, 8.f, 0.f)
+						[
+							MakeDetailCard(LOCTEXT("StatData", "QUALITÉ DES DONNÉES"),
+								FText::FromString(Summary.bHasDataRoom
+									? FString::Printf(TEXT("%d défauts retirés sur %d"), Summary.DefectsRemoved, Summary.DefectsTotal) : FString(TEXT("-"))),
+								FText::FromString(Summary.bHasDataRoom
+									? FString::Printf(TEXT("%d défaut(s) oublié(s) · %d bonne(s) donnée(s) jetée(s) par erreur"), Summary.DefectsRemaining, Summary.GoodDataThrown)
+									: FString()),
+								NFUI::Warning)
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.f).Padding(8.f, 0.f, 0.f, 0.f)
+						[
+							MakeDetailCard(LOCTEXT("StatSplit", "DÉCOUPAGE"),
+								FText::FromString(Summary.SplitLabel.IsEmpty() ? FString(TEXT("-")) : Summary.SplitLabel),
+								FText::FromString(Summary.SplitLabel.IsEmpty() ? FString()
+									: FString::Printf(TEXT("%d expériences pour apprendre · %d pour vérifier"), Summary.TrainCount, Summary.ValidationCount)),
+								NFUI::Accent)
 						]
 					]
 
@@ -110,11 +137,11 @@ void SNFEndScreenWidget::Construct(const FArguments& InArgs)
 							[
 								SNew(STextBlock)
 								.Text(LOCTEXT("Lesson",
-									"Une plante ne survit que dans un îlot au milieu du graphique : ni trop ni trop peu d'eau et de lumière. "
-									"Un modèle sans couche cachée, ou avec seulement des couches Linear, ne trace qu'une ligne droite : il "
-									"ne peut pas entourer l'îlot et plafonne à 70 % (il répond toujours « la plante meurt »). Avec une couche "
-									"cachée et une activation non linéaire (ReLU, Tanh, Sigmoid), le réseau courbe sa frontière et entoure "
-									"la zone de survie : c'est ce que vous avez vu se dessiner dans le carnet du labo."))
+									"Un projet de deep learning commence par les données : des fiches abîmées font échouer même un bon "
+									"modèle. On garde une partie des données de côté, la validation, pour vérifier que le modèle sait répondre "
+									"sur des cas jamais vus : c'est cette note qui compte. Un modèle qui réussit ses exemples mais rate la "
+									"validation les a appris par cœur ; ici, c'est le manque d'exemples qui le provoque, pas la taille du réseau. "
+									"Enfin, chaque neurone trace une ligne : le réseau combine ces lignes pour entourer l'îlot où la plante survit."))
 								.Font(NFUI::Font(15)).ColorAndOpacity(NFUI::Text).AutoWrapText(true).LineHeightPercentage(1.15f)
 							]
 						]
@@ -175,6 +202,28 @@ TSharedRef<SWidget> SNFEndScreenWidget::MakeStat(const FText& Label, const FText
 		];
 }
 
+TSharedRef<SWidget> SNFEndScreenWidget::MakeDetailCard(const FText& Label, const FText& Value, const FText& Detail, const FLinearColor& Color) const
+{
+	return SNew(SBorder)
+		.BorderImage(NFUI::CardBrush())
+		.Padding(FMargin(18.f, 14.f))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Text(Label).Font(NFUI::Font(11, TEXT("Bold"))).ColorAndOpacity(NFUI::Muted)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)
+			[
+				SNew(STextBlock).Text(Value).Font(NFUI::Font(18, TEXT("Bold"))).ColorAndOpacity(Color)
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
+			[
+				SNew(STextBlock).Text(Detail).Font(NFUI::Font(13)).ColorAndOpacity(NFUI::Muted).AutoWrapText(true)
+			]
+		];
+}
+
 FReply SNFEndScreenWidget::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey Key = InKeyEvent.GetKey();
@@ -209,6 +258,8 @@ void SNFObjectivesWidget::Construct(const FArguments& InArgs)
 	Exit = InArgs._Exit;
 	Pot = InArgs._Pot;
 	Greenhouse = InArgs._Greenhouse;
+	DataRoom = InArgs._DataRoom;
+	SplitMachine = InArgs._SplitMachine;
 
 	ChildSlot
 	.HAlign(HAlign_Left)
@@ -246,11 +297,24 @@ void SNFObjectivesWidget::Construct(const FArguments& InArgs)
 						})
 					]
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Design, LOCTEXT("ObjDesign", "Assembler le réseau (Forge)"))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 10.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Clean, TAttribute<FText>::CreateLambda([this]() -> FText
+				{
+					return DataRoom.IsValid()
+						? FText::Format(LOCTEXT("ObjCleanCount", "Nettoyer les données ({0} défauts)"), FText::AsNumber(DataRoom->GetRemainingDefects()))
+						: LOCTEXT("ObjClean", "Nettoyer les données");
+				}))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Split, LOCTEXT("ObjSplit", "Découper : entraînement / validation"))]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Design, LOCTEXT("ObjDesign", "Assembler le réseau (Forge)"))]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Train, LOCTEXT("ObjTrain", "Lancer l'entraînement"))]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::Validate, TAttribute<FText>::CreateLambda([this]() -> FText
 				{
-					const float Target = Builder.IsValid() && Builder->GetTrainer() ? Builder->GetTrainer()->TargetAccuracy : 1.f;
+					const UNFTrainerComponent* Trainer = Builder.IsValid() ? Builder->GetTrainer() : nullptr;
+					if (Trainer && Trainer->HasValidation())
+					{
+						return FText::Format(LOCTEXT("ObjValidateVal", "Atteindre {0} % sur la validation"),
+							FText::AsNumber(FMath::RoundToInt32(Trainer->TargetValidationAccuracy * 100.f)));
+					}
+					const float Target = Trainer ? Trainer->TargetAccuracy : 1.f;
 					return FText::Format(LOCTEXT("ObjValidate", "Atteindre {0} % de réussite"), FText::AsNumber(FMath::RoundToInt32(Target * 100.f)));
 				}))]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 0.f, 0.f)[MakeObjectiveRow(EObjective::TestPlant, LOCTEXT("ObjTest", "Tester le modèle sur une plante"))]
@@ -270,6 +334,8 @@ bool SNFObjectivesWidget::IsDone(EObjective Objective) const
 	const ANFNetworkBuilder* B = Builder.Get();
 	switch (Objective)
 	{
+	case EObjective::Clean:		return DataRoom.IsValid() ? DataRoom->IsCleanEnough() : true;
+	case EObjective::Split:		return SplitMachine.IsValid() ? SplitMachine->HasEverSplit() : true;
 	case EObjective::Design:	return B && B->GetNumHiddenLayers() > 0;
 	case EObjective::Train:		return B && B->GetTrainingAttempts() > 0;
 	case EObjective::Validate:	return B && B->HasSucceeded();
@@ -283,7 +349,8 @@ bool SNFObjectivesWidget::IsDone(EObjective Objective) const
 bool SNFObjectivesWidget::IsCurrent(EObjective Objective) const
 {
 	// L'objectif courant est le premier qui n'est pas atteint
-	for (EObjective Candidate : { EObjective::Design, EObjective::Train, EObjective::Validate, EObjective::TestPlant, EObjective::Greenhouse, EObjective::Exit })
+	for (EObjective Candidate : { EObjective::Clean, EObjective::Split, EObjective::Design, EObjective::Train, EObjective::Validate,
+		EObjective::TestPlant, EObjective::Greenhouse, EObjective::Exit })
 	{
 		if (!IsDone(Candidate))
 		{

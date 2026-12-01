@@ -38,11 +38,11 @@ Ce que le joueur apprend en jouant :
 
 ### Le problème : la serre du labo
 
-Le niveau jouable pose un problème concret. Le labo a fait pousser **160 plantes** en variant deux réglages, la quantité d'**eau** et la quantité de **lumière** (de 0 à 10), et a noté pour chacune si elle a **survécu (1)** ou est **morte (0)**. Une plante ne survit que dans une **zone du milieu** (ni trop ni trop peu d'eau et de lumière) : la zone de survie est un îlot, que **aucune ligne droite ne peut entourer**. Comme le OU exclusif (XOR), le problème n'est donc pas linéairement séparable, mais il parle à tout le monde.
+Le niveau jouable pose un problème concret. Le labo a fait **200 expériences** (dont 40 fiches abîmées à nettoyer) en variant deux réglages, la quantité d'**eau** et la quantité de **lumière** (de 0 à 10), et a noté pour chacune si elle a **survécu (1)** ou est **morte (0)**. Une plante ne survit que dans une **zone du milieu** (ni trop ni trop peu d'eau et de lumière) : la zone de survie est un îlot, que **aucune ligne droite ne peut entourer**. Comme le OU exclusif (XOR), le problème n'est donc pas linéairement séparable, mais il parle à tout le monde.
 
 | Entrées | Sortie | Objectif |
 |---|---|---|
-| Eau (0 à 10), Lumière (0 à 10), normalisées entre -1 et 1 pour le réseau | Survie (probabilité entre 0 et 1) | 95 % de bonnes prédictions sur les 160 plantes |
+| Eau (0 à 10), Lumière (0 à 10), normalisées entre -1 et 1 pour le réseau | Survie (probabilité entre 0 et 1) | 88 % de bonnes réponses sur le bac Validation (des plantes jamais vues) |
 
 Le dataset **XOR** (4 exemples) reste dans le code : il sert aux tests automatisés du réseau et de la Forge.
 
@@ -52,28 +52,45 @@ Le dataset **XOR** (4 exemples) reste dans le code : il sert aux tests automatis
 
 ## Gameplay
 
-1. **Briefing de mission** : au lancement, un écran d'introduction en 4 pages (jeu en pause) présente le contexte, le problème de la serre (avec une mini-carte de la zone de survie), les 3 étapes de la mission et les commandes. Il se rappelle à tout moment avec `H`. Pendant la partie, un panneau d'objectifs en haut à gauche coche les étapes et compte les essais.
-2. **Entrée dans le laboratoire** : le joueur arrive dans une salle fermée par une porte. L'écran d'état (Text Render) affiche la mission « LA SERRE DU LABO » et l'objectif : 95 % de bonnes prédictions.
-3. **Assemblage du réseau sur la Forge** : dans le grand hall, l'atelier propose trois établis de pièces que le joueur attrape (`E`), porte et emboîte :
+Le joueur suit tout le cycle d'un projet de deep learning, en trois salles : **Salle des données**, puis **Forge**, puis **Serre**.
+
+1. **Briefing de mission** : au lancement, un écran d'introduction en 4 pages (jeu en pause) présente le contexte, le problème de la serre (avec une mini-carte de la zone de survie), le cycle en 3 étapes (préparer les données, construire et entraîner, vérifier et utiliser) et les commandes. Il se rappelle à tout moment avec `H`. Pendant la partie, un panneau d'objectifs en haut à gauche coche les étapes (nettoyer, découper, assembler, entraîner, valider, tester, serre, fin) et compte les essais.
+2. **Salle des données** : le joueur commence dans une salle où les **200 expériences** de la serre flottent en capsules dans un nuage de points 3D (eau d'un côté, lumière de l'autre, vert = la plante a survécu, rouge = elle est morte). Viser une capsule affiche sa **fiche** (numéro, eau, lumière, résultat). 40 fiches sont abîmées :
+   - **valeurs impossibles** (hors de 0 à 10) : les capsules flottent hors des axes, au-dessus d'une bande rouge « hors échelle » ;
+   - **valeurs manquantes** : capsules grises marquées « ? », alignées sur une rangée à part ; leur fiche dit « Eau : manquante (remplacée par 0) » ;
+   - **doublons** : deux capsules superposées, la fiche signale « mêmes valeurs que l'expérience n° X » ;
+   - **étiquettes fausses** : rien ne les distingue à l'œil, sauf leur couleur qui contredit leurs voisines. Le **scanner**, que l'on prend en main et que l'on pointe vers une zone, les fait clignoter.
+
+   Le joueur attrape les capsules défectueuses et les jette dans le **recycleur**. Un tableau affiche les défauts restants (par type) et les **bonnes données jetées par erreur** ; au-delà de 3 erreurs, un conseil explique quoi jeter. Les défauts oubliés partent vraiment dans l'entraînement (une valeur manquante est lue comme 0, etc.) et le font échouer : voir « Calibrage du cycle des données ».
+3. **Découpage** : la **machine de découpage** mélange les expériences gardées et les répartit, sur deux tapis roulants animés, entre le bac **Entraînement** (le modèle apprend dessus) et le bac **Validation** (des plantes jamais vues, pour le vérifier). Un levier choisit la proportion : 60/40, 70/30, 80/20, 90/10 (avec un avertissement : validation trop petite, sa note ne sera pas fiable) ou l'expérience **« Petit lot »** (20 expériences seulement). Quand il reste au plus 3 défauts et que le découpage est fait, la **porte de la Forge** s'ouvre.
+4. **Assemblage du réseau sur la Forge** : dans le grand hall, l'atelier propose trois établis de pièces que le joueur attrape (`E`), porte et emboîte :
    - un **module de couche**, inséré dans l'une des 3 fentes de la Forge, ajoute une couche cachée ;
    - chaque **orbe-neurone** posée autour d'un module (jusqu'à 8) ajoute un neurone à cette couche ;
    - un **cristal d'activation** planté sur le module choisit sa fonction (ReLU orange, Tanh violet, Sigmoid vert, Linear bleu ; sans cristal, la couche est Linear) ;
    - le **levier** fait défiler le taux d'apprentissage (0,01 → 2).
 
-   La Forge affiche ses entrées (« Eau · Lumière ») et sa sortie (« Survie »). Elle lit l'assemblage en continu et l'**hologramme géant** reconstruit le réseau en direct : chaque neurone est une sphère émissive, chaque poids un lien coloré selon son signe et épais selon son amplitude. Pour modifier le réseau, il suffit de retirer ou de déplacer une pièce. Pendant l'entraînement, l'assemblage est verrouillé.
-4. **Lancement de l'entraînement** : le joueur marche sur le **bouton au sol**. L'entraînement avance exemple par exemple, à 1,2 epoch par seconde : un bon modèle réussit en **10 à 30 secondes**, un modèle qui échoue s'arrête au bout de 33 secondes.
-5. **Suivi en direct** :
-   - l'**hologramme** fait défiler les expériences (« Expérience 21 : eau 6,5 · lumière 6,9 : la plante a survécu. Le modèle dit : 80 % de chances de survie ») ;
-   - l'**écran d'état** donne un bilan en mots simples : bonnes prédictions, plantes vivantes et mortes reconnues, erreur moyenne, et un conseil en cas d'échec ;
-   - le **carnet du labo** affiche les 160 plantes (points verts : survie, rouges : mort) et colore en direct la zone où le modèle pense que la plante survit ; la limite trouvée est surlignée en jaune et les erreurs sont entourées de blanc.
-6. **Validation** : à 95 % de bonnes prédictions, un **son de validation** retentit et la **porte du labo s'ouvre** avec une animation. Sinon, le joueur modifie son architecture et réessaie.
+   La Forge lit l'assemblage en continu et l'**hologramme géant** reconstruit le réseau en direct : chaque neurone est une sphère émissive, chaque poids un lien coloré selon son signe et épais selon son amplitude. Pendant l'entraînement, l'assemblage est verrouillé.
+5. **Entraînement** : le joueur marche sur le **bouton au sol**. Le modèle n'apprend que sur le bac Entraînement, exemple par exemple, à 100 exemples par seconde : un bon modèle réussit en **10 à 30 secondes**, un modèle qui échoue s'arrête au bout de 32 secondes. Pendant ce temps :
+   - les **courbes d'apprentissage** tracent en direct la réussite sur l'entraînement (bleu) et sur la validation (orange), avec l'objectif en vert, et une phrase de bilan ;
+   - l'**écran d'état** donne les deux précisions, les plantes reconnues et un conseil en cas d'échec ;
+   - le **carnet du labo** montre les plantes du bac Entraînement et colore la zone où le modèle pense que la plante survit, limite en jaune, erreurs entourées de blanc ;
+   - **inspection d'un neurone** : en visant un neurone caché de l'hologramme, le joueur le sélectionne (il s'allume en blanc) et le carnet trace en cyan la ligne que ce neurone trace à lui seul. On voit ainsi que le modèle combine plusieurs lignes pour entourer l'îlot.
+6. **Validation** : à **88 % sur la validation** (moyenne des 3 dernières epochs), un son de validation retentit et la porte de la serre s'ouvre. Sinon, le conseil aide : réseau trop simple, taux trop fort, données mal nettoyées, ou, avec le petit lot, modèle qui a « appris par cœur » ses 20 exemples (le jeu précise qu'ici un réseau plus gros n'y changerait presque rien).
 7. **Phase de test** : près de la porte, un **pot de plante** s'active. Le joueur règle l'**arrosage** et la **lampe** (0 à 10) ; le modèle prédit la survie et la plante se redresse et verdit, ou se penche et brunit. La probabilité s'affiche, ainsi que la réponse de la vraie serre (« le modèle a raison » / « le modèle se trompe »).
 8. **La serre** : la porte ouvre sur une vraie serre de 23 × 19 m, sous une verrière au crépuscule. **36 plantes** y sont rangées en grille 6 × 6 : l'arrosage augmente vers le fond (rampes de plus en plus fournies en gouttes, panneaux « Eau 0 » à « Eau 10 ») et la lumière augmente de gauche à droite (lampes de culture de plus en plus brillantes, panneaux « Lumière 0 » à « Lumière 10 »). Dès que le joueur entre, le modèle entraîné décide du sort de chaque plante : en vague depuis l'entrée, les plantes prédites vivantes poussent et fleurissent, les autres fanent et se courbent. Un tableau suspendu affiche le bilan : « Ton modèle a fait pousser X plantes sur 36. Il s'est trompé sur Z plantes. » Lumière chaude, lucioles et ambiance sonore en boucle (brise, gazouillis).
-9. **Fin** : rejoindre le fond de la serre déclenche l'écran « Mission accomplie » : bilan (architecture, réussite, tours d'entraînement, essais, durée), leçon à retenir, boutons Rejouer / Quitter.
+9. **Fin** : rejoindre le fond de la serre déclenche l'écran « Mission accomplie » : architecture, précision sur l'entraînement et sur la validation, essais, durée, **qualité des données** (défauts retirés, oubliés, bonnes données jetées), **découpage** choisi, leçon à retenir, boutons Rejouer / Quitter.
 
 | Briefing : la serre | Briefing : la mission | Écran de fin |
 |:---:|:---:|:---:|
 | ![Briefing](Docs/Images/NF_IntroSerre.png) | ![Mission](Docs/Images/NF_IntroMission.png) | ![Fin](Docs/Images/NF_Fin.png) |
+
+| Salle des données | Machine de découpage | Courbes d'apprentissage |
+|:---:|:---:|:---:|
+| ![Salle des données](Docs/Images/NF_SalleDonnees.png) | ![Découpage](Docs/Images/NF_Decoupage.png) | ![Courbes](Docs/Images/NF_Courbes.png) |
+
+| Inspection d'un neurone : l'hologramme | Inspection d'un neurone : le carnet | Le nuage de données |
+|:---:|:---:|:---:|
+| ![Neurone visé](Docs/Images/NF_HoloNeurone.png) | ![Ligne du neurone](Docs/Images/NF_CarnetNeurone.png) | ![Nuage](Docs/Images/NF_NuageDonnees.png) |
 
 | Le carnet pendant l'entraînement | Test : plante en bonne santé | Test : plante qui fane |
 |:---:|:---:|:---:|
@@ -170,7 +187,7 @@ L'objet visé est mis en surbrillance et le réticule affiche l'action possible 
 
 **Décor du labo** : ambiance sombre de laboratoire de nuit, sol miroir quadrillé de lignes lumineuses, liserés néon sur les murs, les piliers, la porte et les panneaux, baies de serveurs couvertes de LED qui clignotent, socle et anneau holographiques animés au-dessus de l'holotable, cubes de données en orbite, brume volumétrique. Des impulsions lumineuses parcourent les poids du réseau, plus vite pendant l'entraînement. Toute la salle change de couleur selon l'état du modèle.
 
-**Parcours pédagogique prévu** : la Forge vide (aucune couche cachée) plafonne à 70 % (« le modèle ne trace qu'une ligne droite : impossible d'entourer la zone où la plante survit ») ; un module garni d'orbes mais sans cristal est Linear et échoue aussi ; avec 1 à 3 orbes, la couche manque de capacité ; avec 4 à 6 orbes et un cristal ReLU ou Tanh (taux 0,1), le modèle dépasse 95 % en 8 à 28 secondes, la porte s'ouvre et le pot de plante s'active.
+**Parcours pédagogique prévu** : la Forge vide (aucune couche cachée) plafonne à 70 % (« le modèle ne trace qu'une ligne droite : impossible d'entourer la zone où la plante survit ») ; un module garni d'orbes mais sans cristal est Linear et échoue aussi ; avec 1 à 3 orbes, la couche manque de capacité ; avec 4 à 6 orbes et un cristal ReLU (taux 0,1), le modèle dépasse 88 % sur la validation en 10 à 30 secondes, la porte s'ouvre et le pot de plante s'active. Un réseau plus gros (6-6-6) réussit aussi : sur ce problème, la taille compte peu ; ce sont les données (nettoyage, nombre d'exemples) qui font la différence.
 
 ### Arborescence
 
@@ -310,7 +327,7 @@ Le réseau de neurones est couvert par des tests d'automatisation Unreal (`Sourc
 | `Lab.ForgeAssembly` | Puzzle de la Forge : module vide ignoré, orbes = neurones, cristal = activation, emboîtement par proximité, types incompatibles refusés, prise en main d'une pièce emboîtée, verrouillage pendant l'entraînement. |
 | `Lab.LinearModelKeepsDoorClosed` | Sans couche cachée : échec, porte fermée, conseil « Ajoutez une couche », configuration de nouveau modifiable. |
 
-**Test de fumée du niveau réel** (`Smoke.LabPlaythrough`, contexte jeu uniquement) : il lance le jeu sur `L_Lab` et rejoue le parcours du joueur : briefing, module attrapé en le visant puis inséré dans la fente 1, 4 orbes et un cristal Tanh emboîtés, tour complet du levier, bouton au sol, validation du modèle, ouverture de la porte, réglage de l'arrosage du pot, entrée dans la serre (36 plantes, bilan affiché, au plus 4 erreurs, animation terminée), arrivée au fond de la serre et écran de fin. Résultat actuel : porte ouverte en 16 s (16 epochs), 6 plantes poussées sur 36, 2 erreurs.
+**Test de fumée du niveau réel** (`Smoke.LabPlaythrough`, contexte jeu uniquement) : il lance le jeu sur `L_Lab` et rejoue le parcours du joueur : briefing ; dans la salle des données, une capsule « valeur impossible » visée, prise et jetée au recycleur, le scanner pris en main qui fait clignoter une étiquette fausse, le reste du nettoyage, un tour complet du levier de découpage, la machine lancée en la visant, découpage animé et ouverture de la porte de la Forge ; puis module attrapé en le visant puis inséré dans la fente 1, 4 orbes et un cristal Tanh emboîtés, tour complet du levier, bouton au sol, validation du modèle, ouverture de la porte, réglage de l'arrosage du pot, entrée dans la serre (36 plantes, bilan affiché, au plus 4 erreurs, animation terminée), arrivée au fond de la serre et écran de fin. L'écran de fin est vérifié (40 défauts retirés, découpage 70 / 30, validation ≥ 88 %). Résultat actuel : découpage 112 / 48, porte de la serre ouverte en 22 s (10 epochs), 5 plantes poussées sur 36, 3 erreurs.
 
 ```bat
 "<UE_5.6>\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "<chemin>\ProjetNeuro.uproject" -game -nullrhi -nosound -ExecCmds="Automation RunTests NeuronForge.Smoke; Quit" -TestExit="Automation Test Queue Empty"
@@ -342,7 +359,7 @@ Mesures du test `Greenhouse.Calibration` (même procédure d'entraînement que l
 | 5 Tanh | 2,0 | jamais | 89 % (instable) |
 | 5 Tanh | 0,01 | 176 epochs | 98 % (taux trop faible) |
 
-**Réglages retenus** (`FNFGreenhouseProfile`) : précision cible **95 %** (le modèle linéaire plafonne à 70 %, le bruit empêche d'atteindre 100 %), perte cible 0,3, **40 epochs au maximum**, **1,2 epoch par seconde**, taux d'apprentissage de départ **0,1**. Un bon modèle réussit donc en **8 à 28 secondes** de jeu ; un modèle qui échoue s'arrête au bout de 33 secondes. L'entraînement avance exemple par exemple, si bien que l'hologramme et la frontière de décision évoluent en continu.
+**Réglages historiques** (avant le cycle des données, quand le modèle était jugé sur ses propres exemples ; voir « Calibrage du cycle des données » pour les réglages actuels) : précision cible **95 %** (le modèle linéaire plafonne à 70 %, le bruit empêche d'atteindre 100 %), perte cible 0,3, **40 epochs au maximum**, **1,2 epoch par seconde**, taux d'apprentissage de départ **0,1**. Un bon modèle réussit donc en **8 à 28 secondes** de jeu ; un modèle qui échoue s'arrête au bout de 33 secondes. L'entraînement avance exemple par exemple, si bien que l'hologramme et la frontière de décision évoluent en continu.
 
 ### Calibrage du cycle des données
 
@@ -400,6 +417,12 @@ Avec un seul découpage (graine 7), chaque type de défaut laissé seul fait chu
 | 12 | Textes, tests et README pour la serre | ✅ Terminé |
 | 13 | Mains de chercheur (peau, manches de blouse, gants en option) | ✅ Terminé |
 | 14 | La vraie serre derrière la porte : 36 plantes animées, bilan du modèle, ambiance | ✅ Terminé |
+| 15 | Cycle des données : expériences brutes, défauts, découpage, validation, calibrage honnête | ✅ Terminé |
+| 16 | Salle des données : nuage de capsules, fiche, recycleur, scanner | ✅ Terminé |
+| 17 | Machine de découpage, levier de proportion, petit lot, porte de la Forge | ✅ Terminé |
+| 18 | Courbes d'apprentissage entraînement / validation, réussite sur la validation | ✅ Terminé |
+| 19 | Inspection d'un neurone dans le carnet du labo | ✅ Terminé |
+| 20 | Textes, briefing, objectifs, écran de fin et parcours de fumée du cycle complet | ✅ Terminé |
 
 ---
 
@@ -409,9 +432,10 @@ Avec un seul découpage (graine 7), chaque type de défaut laissé seul fait chu
 - Niveau XOR jouable de bout en bout (MVP), puis Forge à pièces dans un grand hall.
 - Problème concret de la serre, carnet du labo avec frontière de décision en direct, phase de test sur un pot de plante.
 - Mains de chercheur à la première personne et vraie serre où le modèle fait pousser 36 plantes.
+- Cycle complet d'un projet : salle des données (nettoyage, découpage), Forge (courbes entraînement / validation, inspection d'un neurone), serre.
 
 **Après le MVP**
-- **Nouveaux niveaux et datasets** : spirales, plusieurs espèces de plantes (classification multi-classes), données réelles, chacun avec sa propre précision cible ; séparation apprentissage / test pour parler de sur-apprentissage.
+- **Nouveaux niveaux et datasets** : spirales, plusieurs espèces de plantes (classification multi-classes), données réelles, chacun avec sa propre précision cible ; un jeu de test final, distinct de la validation ; l'arrêt anticipé (early stopping) expliqué avec les courbes.
 - **Optimiseurs supplémentaires** (Momentum, Adam) et choix de la fonction de perte.
 - **Mode réalité virtuelle** : interactions à la main ou au contrôleur grâce à l'interface `INFInteractable` et au `UNFGrabberComponent` déjà prévus pour une main VR.
 - **Interface UMG** pour le menu principal et les explications pédagogiques.

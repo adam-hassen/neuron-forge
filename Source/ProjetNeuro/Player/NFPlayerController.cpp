@@ -10,6 +10,8 @@
 #include "Lab/NFNetworkBuilder.h"
 #include "Lab/NFPlantPot.h"
 #include "Lab/NFGreenhouse.h"
+#include "Lab/NFDataRoom.h"
+#include "Lab/NFSplitMachine.h"
 #include "Misc/CommandLine.h"
 #include "Player/NFHUD.h"
 #include "Player/NFPlayerCameraManager.h"
@@ -57,7 +59,9 @@ void ANFPlayerController::BeginPlay()
 		.Builder(FindFirstActor<ANFNetworkBuilder>(GetWorld()))
 		.Exit(FindFirstActor<ANFExitTrigger>(GetWorld()))
 		.Pot(FindFirstActor<ANFPlantPot>(GetWorld()))
-		.Greenhouse(FindFirstActor<ANFGreenhouse>(GetWorld()));
+		.Greenhouse(FindFirstActor<ANFGreenhouse>(GetWorld()))
+		.DataRoom(FindFirstActor<ANFDataRoom>(GetWorld()))
+		.SplitMachine(FindFirstActor<ANFSplitMachine>(GetWorld()));
 	AddOverlay(ObjectivesWidget.ToSharedRef(), ObjectivesZOrder);
 
 	MissionStartTime = GetWorld()->GetTimeSeconds();
@@ -221,8 +225,28 @@ void ANFPlayerController::ShowEndScreen()
 		Summary.Accuracy = Builder->GetSuccessProgress().Accuracy;
 		Summary.FinalLoss = Builder->GetSuccessProgress().Loss;
 		Summary.Attempts = Builder->GetTrainingAttempts();
+		Summary.ValidationAccuracy = Builder->GetSuccessProgress().ValidationAccuracy;
 	}
 
+	if (const ANFDataRoom* Room = FindFirstActor<ANFDataRoom>(GetWorld()))
+	{
+		Summary.bHasDataRoom = true;
+		Summary.DefectsRemaining = Room->GetRemainingDefects();
+		Summary.DefectsRemoved = Room->GetDefectsRemoved();
+		Summary.DefectsTotal = Summary.DefectsRemoved + Summary.DefectsRemaining;
+		Summary.GoodDataThrown = Room->GetGoodDataThrown();
+	}
+	if (const ANFSplitMachine* Machine = FindFirstActor<ANFSplitMachine>(GetWorld()))
+	{
+		if (Machine->HasEverSplit())
+		{
+			Summary.SplitLabel = Machine->GetAppliedModeLabel();
+			Summary.TrainCount = Machine->GetTrainCount();
+			Summary.ValidationCount = Machine->GetValidationCount();
+		}
+	}
+
+	LastSummary = Summary;
 	EndScreenWidget = SNew(SNFEndScreenWidget)
 		.Summary(Summary)
 		.OnReplay(FSimpleDelegate::CreateUObject(this, &ANFPlayerController::Replay))
