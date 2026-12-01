@@ -315,19 +315,29 @@ FString ANFNetworkBuilder::DescribeNetwork() const
 	return Trainer ? Trainer->GetNetwork().Describe() : FString();
 }
 
+bool ANFNetworkBuilder::IsMemorizing() const
+{
+	if (!Trainer || !Trainer->HasValidation() || Trainer->GetValidationHistory().Num() == 0)
+	{
+		return false;
+	}
+	const float TrainAccuracy = Trainer->GetProgress().Accuracy;
+	return TrainAccuracy >= 0.95f && TrainAccuracy - Trainer->GetSmoothedValidationAccuracy() >= 0.08f;
+}
+
 FString ANFNetworkBuilder::GetHintText() const
 {
 	const ENFTrainingState State = GetTrainingState();
 	if (State == ENFTrainingState::Succeeded)
 	{
 		return IsGreenhouse()
-			? TEXT("Bravo ! Le modèle sait reconnaître les plantes qui survivent.\nTestez-le sur le pot de plante près de la porte.")
+			? TEXT("Bravo ! Le modèle réussit sur des plantes qu'il n'a jamais vues.\nTestez-le sur le pot de plante près de la porte.")
 			: TEXT("Bravo ! Le modèle sépare correctement les 4 cas de XOR.");
 	}
 	if (State == ENFTrainingState::Training)
 	{
 		return IsGreenhouse()
-			? TEXT("Regardez le carnet du labo : la zone verte prend forme...")
+			? TEXT("Regardez les deux courbes : entraînement (bleu) et validation (orange).")
 			: TEXT("Observez la perte diminuer et les poids évoluer...");
 	}
 
@@ -354,6 +364,11 @@ FString ANFNetworkBuilder::GetHintText() const
 			: TEXT("Astuce : sans cristal, un module est Linear et n'ajoute aucune non-linéarité.");
 	}
 
+	if (bFailed && IsGreenhouse() && IsMemorizing())
+	{
+		return TEXT("Le modèle apprend ses exemples par cœur, mais se trompe sur les plantes jamais vues :\n"
+			"il lui manque des exemples. Ici, un réseau plus gros n'y changerait presque rien.");
+	}
 	if (bFailed)
 	{
 		if (GetLearningRate() <= 0.05f)
@@ -375,7 +390,12 @@ FString ANFNetworkBuilder::GetHintText() const
 		}
 		if (IsGreenhouse() && GetLearningRate() >= 0.3f)
 		{
-			return TEXT("Le taux d'apprentissage est trop fort pour 160 expériences :\nle modèle zigzague. Tirez le levier jusqu'à 0,1.");
+			return TEXT("Le taux d'apprentissage est trop fort :\nle modèle zigzague. Tirez le levier jusqu'à 0,1.");
+		}
+		if (IsGreenhouse() && Trainer && Trainer->HasValidation() && Trainer->GetProgress().Accuracy < 0.85f)
+		{
+			return TEXT("Le modèle n'arrive même pas à apprendre ses exemples :\n"
+				"des données défectueuses sont peut-être restées. Retournez nettoyer la salle des données.");
 		}
 		return TEXT("Presque ! Essayez une autre activation,\nplus de neurones ou un autre taux d'apprentissage.");
 	}

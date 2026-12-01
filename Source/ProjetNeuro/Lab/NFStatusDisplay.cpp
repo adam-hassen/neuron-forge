@@ -160,11 +160,15 @@ FString ANFStatusDisplay::BuildBodyText() const
 			DeadFound += (!bAlive && !bPredictedAlive) ? 1 : 0;
 		}
 		Text += FString::Printf(TEXT("Tour d'entraînement : %d / %d\n"), Progress.Epoch, Trainer->MaxEpochs);
-		Text += FString::Printf(TEXT("Bonnes prédictions : %d / %d  (%.0f %%, objectif %.0f %%)\n"),
-			AliveFound + DeadFound, Predictions.Num(), Progress.Accuracy * 100.f, Trainer->TargetAccuracy * 100.f);
+		Text += FString::Printf(TEXT("Entraînement (exemples vus) : %d / %d  (%.0f %%)\n"),
+			AliveFound + DeadFound, Predictions.Num(), Progress.Accuracy * 100.f);
+		if (Trainer->HasValidation())
+		{
+			Text += FString::Printf(TEXT("Validation (jamais vus) : %.0f %%  (objectif %.0f %%)\n"),
+				Trainer->GetSmoothedValidationAccuracy() * 100.f, Trainer->TargetValidationAccuracy * 100.f);
+		}
 		Text += FString::Printf(TEXT("   Plantes vivantes reconnues : %d / %d\n"), AliveFound, Alive);
 		Text += FString::Printf(TEXT("   Plantes mortes reconnues : %d / %d\n"), DeadFound, Dead);
-		Text += FString::Printf(TEXT("Erreur moyenne (perte) : %.3f\n"), Progress.Loss);
 	}
 	else if (bTrained)
 	{
@@ -189,10 +193,13 @@ FString ANFStatusDisplay::BuildBodyText() const
 	{
 		if (Builder->IsGreenhouse())
 		{
-			Text += FString::Printf(TEXT("Expériences de la serre : %d plantes\n"), Trainer->GetDataset().Num());
+			Text += FString::Printf(TEXT("Bac Entraînement : %d expériences\n"), Trainer->GetDataset().Num());
+			Text += FString::Printf(TEXT("Bac Validation : %d expériences\n"), Trainer->GetValidationDataset().Num());
 		}
 		Text += FString::Printf(TEXT("Paramètres entraînables : %d\n"), Trainer->GetNetwork().GetNumParameters());
-		Text += Builder->IsGreenhouse()
+		Text += Builder->IsGreenhouse() && Trainer->HasValidation()
+			? FString::Printf(TEXT("Objectif : %.0f %% sur la validation\n"), Trainer->TargetValidationAccuracy * 100.f)
+			: Builder->IsGreenhouse()
 			? FString::Printf(TEXT("Objectif : %.0f %% de bonnes prédictions\n"), Trainer->TargetAccuracy * 100.f)
 			: FString::Printf(TEXT("Objectif : précision %.0f %% et perte < %.2f\n"), Trainer->TargetAccuracy * 100.f, Trainer->TargetLoss);
 		Text += TEXT("\nAssemblez le réseau sur la Forge,\npuis marchez sur le bouton au sol.");

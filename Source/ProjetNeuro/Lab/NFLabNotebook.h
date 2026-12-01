@@ -76,15 +76,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Notebook", meta = (ClampMin = "1"))
 	float UpdatesPerSecond = 6.f;
 
-	/** Corrections d'orientation de la texture sur le panneau (le plan redressé inverse l'horizontale). */
+	/**
+	 * Corrections d'orientation de la texture sur le panneau. Sur le plan redressé face à +X,
+	 * les lignes de la texture vont de droite à gauche et les colonnes de haut en bas :
+	 * il faut transposer et inverser la verticale (vérifié sur les captures des courbes d'apprentissage).
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Notebook")
-	bool bFlipHorizontal = true;
+	bool bFlipHorizontal = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Notebook")
-	bool bFlipVertical = false;
+	bool bFlipVertical = true;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Neuron Forge|Notebook")
-	bool bTranspose = false;
+	bool bTranspose = true;
 
 protected:
 	UFUNCTION()

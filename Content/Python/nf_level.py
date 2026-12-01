@@ -47,6 +47,8 @@ PLAYER_START_X = -4800.0
 SPLIT_X, SPLIT_Y = -2800.0, -800.0
 SPLIT_LEVER_X, SPLIT_LEVER_Y = -3150.0, -1150.0
 
+CURVES_X, CURVES_Y, CURVES_Z, CURVES_SCALE = 1700.0, -700.0, 320.0, 0.8
+
 FORGE_X = 0.0
 HOLO_X = 950.0
 HOLO_SCALE = 3.5
@@ -325,6 +327,14 @@ def build_gameplay(blueprints, mats, sounds):
     notebook.set_editor_property("chart_material", mats["Chart"])
     notebook.set_editor_property("board_material", mats["Console"])
     _frame("Cadre_Carnet", HOLO_X - 200 + 4, 1080, 380, 860, 520, mats)
+
+    # Courbes d'apprentissage : entraînement et validation en direct
+    curves = _spawn(unreal.NFLearningCurves, (CURVES_X, CURVES_Y, CURVES_Z), FACE_PLAYER, "CourbesApprentissage", "Gameplay")
+    curves.set_actor_scale3d(_vec(CURVES_SCALE, CURVES_SCALE, CURVES_SCALE))
+    curves.set_editor_property("builder", builder)
+    curves.set_editor_property("chart_material", mats["Chart"])
+    curves.set_editor_property("board_material", mats["Console"])
+    _frame("Cadre_Courbes", CURVES_X + 4, CURVES_Y, CURVES_Z, 900 * CURVES_SCALE + 20, 560 * CURVES_SCALE + 20, mats)
 
     # Phase de test : pot de plante et ses deux commandes, entre l'hologramme et la porte
     pot_x, pot_y = 1750.0, 520.0

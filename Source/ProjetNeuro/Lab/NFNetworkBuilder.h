@@ -99,6 +99,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Network")
 	FString DescribeNetwork() const;
 
+	/**
+	 * Le modèle a-t-il appris ses exemples par cœur ? (entraînement ≥ 95 % et validation au moins
+	 * 8 points en dessous) : c'est le surapprentissage, ici causé par le manque d'exemples.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Training")
+	bool IsMemorizing() const;
+
 	/** Conseil pédagogique selon la configuration et le résultat du dernier entraînement. */
 	UFUNCTION(BlueprintPure, Category = "Neuron Forge|Network")
 	FString GetHintText() const;

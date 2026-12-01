@@ -490,6 +490,17 @@ bool FNFLabScreenshotsTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand(Shot(TEXT("CarnetFin"))));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
 
+	// Les courbes d'apprentissage à la fin de l'entraînement
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Character, Builder]()
+	{
+		NFSmoke::Teleport(Character, FVector(1050.f, -620.f, 100.f));
+		NFSmoke::LookAt(Character, FVector(1700.f, -700.f, 320.f));
+		return Builder->GetTrainingState() != ENFTrainingState::Training;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand(Shot(TEXT("Courbes"))));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+
 	// Pot après la validation : une plante en bonne santé puis une plante qui fane
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([World, Character]()
 	{

@@ -7,6 +7,7 @@
 #include "Interaction/NFInteractable.h"
 #include "Lab/NFDataRoom.h"
 #include "Lab/NFLabDoor.h"
+#include "Lab/NFLearningCurves.h"
 #include "Lab/NFNetworkBuilder.h"
 #include "Lab/NFSplitMachine.h"
 #include "NeuralNetwork/NFExperimentSet.h"
@@ -502,6 +503,78 @@ bool FNFSplitMachineTest::RunTest(const FString& Parameters)
 		}
 	}
 	TestFalse(TEXT("Données modifiées : découpage à relancer"), Machine->IsSplitDone());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNFLearningCurvesTest, "NeuronForge.Data.LearningCurves", NFTestUtils::Flags)
+
+bool FNFLearningCurvesTest::RunTest(const FString& Parameters)
+{
+	NFTestUtils::FScopedTestWorld TestWorld(TEXT("NFLearningCurvesWorld"));
+	UWorld* World = TestWorld.World;
+
+	ANFNetworkBuilder* Builder = World->SpawnActorDeferred<ANFNetworkBuilder>(ANFNetworkBuilder::StaticClass(), FTransform::Identity);
+	Builder->Problem = ENFProblem::Greenhouse;
+	Builder->LearningRateIndex = 2;
+	Builder->HiddenLayers = { { 5, ENFActivation::ReLU } };
+	Builder->FinishSpawning(FTransform::Identity);
+	ANFLearningCurves* Curves = World->SpawnActorDeferred<ANFLearningCurves>(ANFLearningCurves::StaticClass(), FTransform(FVector(0.f, 2000.f, 300.f)));
+	Curves->Builder = Builder;
+	Curves->FinishSpawning(FTransform(FVector(0.f, 2000.f, 300.f)));
+	UNFTrainerComponent* Trainer = Builder->GetTrainer();
+
+	TestTrue(TEXT("Avant l'entraînement : invitation à lancer"), Curves->GetVerdictText().Contains(TEXT("Lancez")));
+
+	// Bon modèle sur des données propres : réussite jugée sur la validation, deux courbes tracées
+	Trainer->EpochsPerSecond = 300.f;
+	TestTrue(TEXT("Entraînement lancé"), Builder->StartTraining());
+	TestWorld.StepUntil([Trainer]() { return !Trainer->IsTraining(); }, 600);
+	TestEqual(TEXT("5 ReLU réussit"), Trainer->GetState(), ENFTrainingState::Succeeded);
+	const int32 Epochs = Trainer->GetProgress().Epoch;
+	TestEqual(TEXT("Une valeur d'entraînement par epoch"), Trainer->GetAccuracyHistory().Num(), Epochs);
+	TestEqual(TEXT("Une valeur de validation par epoch"), Trainer->GetValidationHistory().Num(), Epochs);
+	TestTrue(TEXT("Réussite décidée par la validation"), Trainer->GetSmoothedValidationAccuracy() >= Trainer->TargetValidationAccuracy);
+	Curves->Redraw();
+	const float U = static_cast<float>(Epochs) / Trainer->MaxEpochs;
+	auto NearColor = [Curves](float U, float V, const FColor& Wanted)
+	{
+		for (int32 dx = -2; dx <= 2; ++dx)
+		{
+			for (int32 dy = -2; dy <= 2; ++dy)
+			{
+				if (Curves->GetPixel(U + dx / 256.f, V + dy / 256.f) == Wanted)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	TestTrue(TEXT("Courbe d'entraînement tracée au dernier point"),
+		NearColor(U, Curves->AccuracyToV(Trainer->GetAccuracyHistory().Last()), ANFLearningCurves::TrainColor));
+	TestTrue(TEXT("Courbe de validation tracée au dernier point"),
+		NearColor(U, Curves->AccuracyToV(Trainer->GetValidationHistory().Last()), ANFLearningCurves::ValidationColor));
+	TestTrue(TEXT("Objectif tracé en vert"), NearColor(0.01f, Curves->AccuracyToV(Trainer->TargetValidationAccuracy), ANFLearningCurves::TargetColor));
+	TestTrue(TEXT("Bilan : réussi"), Curves->GetVerdictText().Contains(TEXT("Réussi")));
+
+	// Petit lot : le modèle apprend par cœur, la validation ne suit pas
+	const FNFExperimentSet Set = FNFExperimentSet::MakeGreenhouse();
+	TArray<int32> Train, Validation;
+	FNFExperimentSet::Split(Set.CleanIndices(), 0.7f, 7, Train, Validation, 20);
+	Builder->SetTrainingData(Set.ToDataset(Train), Set.ToDataset(Validation));
+	TestEqual(TEXT("Petit lot chargé"), Trainer->GetDataset().Num(), 20);
+	TestTrue(TEXT("Courbes effacées"), Trainer->GetAccuracyHistory().Num() == 0);
+	Trainer->EpochsPerSecond = 3000.f;
+	TestTrue(TEXT("Entraînement petit lot lancé"), Builder->StartTraining());
+	TestWorld.StepUntil([Trainer]() { return !Trainer->IsTraining(); }, 600);
+	AddInfo(FString::Printf(TEXT("Petit lot : entraînement %.0f %%, validation %.0f %%, %d epochs"),
+		Trainer->GetProgress().Accuracy * 100.f, Trainer->GetSmoothedValidationAccuracy() * 100.f, Trainer->GetProgress().Epoch));
+	TestEqual(TEXT("Petit lot : échec sur la validation"), Trainer->GetState(), ENFTrainingState::Failed);
+	TestTrue(TEXT("Petit lot : appris par cœur"), Builder->IsMemorizing());
+	TestTrue(TEXT("Bilan : appris par cœur, la taille du réseau compte peu"), Curves->GetVerdictText().Contains(TEXT("par cœur"))
+		&& Curves->GetVerdictText().Contains(TEXT("plus gros")));
+	TestTrue(TEXT("Conseil de l'holotable : manque d'exemples"), Builder->GetHintText().Contains(TEXT("manque des exemples")));
 	return true;
 }
 

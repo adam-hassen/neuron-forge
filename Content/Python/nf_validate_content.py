@@ -110,6 +110,10 @@ forges = of_class("NFForge")
 check("1 Forge", len(forges) == 1, len(forges))
 if forges:
     check("La Forge pointe vers l'holotable", forges[0].get_editor_property("builder") == builder)
+curves = of_class("NFLearningCurves")
+check("1 panneau de courbes d'apprentissage relié à l'holotable", len(curves) == 1 and curves[0].get_editor_property("builder") == builder)
+if curves:
+    check("Les courbes ont leur material de graphique", curves[0].get_editor_property("chart_material") is not None)
 notebooks = of_class("NFLabNotebook")
 check("1 carnet du labo", len(notebooks) == 1, len(notebooks))
 if notebooks:
