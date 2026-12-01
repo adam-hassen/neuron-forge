@@ -4,7 +4,11 @@
 // et mesures de calibrage (effet des défauts, du découpage, de la taille du réseau, du petit lot).
 
 #include "Misc/AutomationTest.h"
+#include "Interaction/NFInteractable.h"
 #include "Lab/NFDataRoom.h"
+#include "Lab/NFLabDoor.h"
+#include "Lab/NFNetworkBuilder.h"
+#include "Lab/NFSplitMachine.h"
 #include "NeuralNetwork/NFExperimentSet.h"
 #include "Tests/NFTestWorld.h"
 #include "Training/NFTrainerComponent.h"
@@ -406,6 +410,98 @@ bool FNFDataRoomTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Assez propre à 3 défauts restants"), Room->IsCleanEnough());
 	TestEqual(TEXT("Défauts retirés"), Room->GetDefectsRemoved(), 40 - Room->MaxRemainingDefects);
 	TestEqual(TEXT("Expériences gardées"), Room->GetKeptIndices().Num(), 200 - 1 - Room->GetDefectsRemoved());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FNFSplitMachineTest, "NeuronForge.Data.SplitMachine", NFTestUtils::Flags)
+
+bool FNFSplitMachineTest::RunTest(const FString& Parameters)
+{
+	NFTestUtils::FScopedTestWorld TestWorld(TEXT("NFSplitMachineWorld"));
+	UWorld* World = TestWorld.World;
+
+	ANFNetworkBuilder* Builder = World->SpawnActorDeferred<ANFNetworkBuilder>(ANFNetworkBuilder::StaticClass(), FTransform::Identity);
+	Builder->Problem = ENFProblem::Greenhouse;
+	Builder->LearningRateIndex = 2;
+	Builder->FinishSpawning(FTransform::Identity);
+
+	const FTransform DoorTransform(FVector(2000.f, 0.f, 0.f));
+	ANFLabDoor* Door = World->SpawnActorDeferred<ANFLabDoor>(ANFLabDoor::StaticClass(), DoorTransform);
+	Door->Builder = Builder;
+	Door->bOpenOnTrainingSuccess = false;
+	Door->FinishSpawning(DoorTransform);
+
+	ANFDataRoom* Room = World->SpawnActor<ANFDataRoom>(ANFDataRoom::StaticClass(), FTransform(FVector(-4000.f, 0.f, 0.f)));
+	const FTransform MachineTransform(FVector(-2600.f, 0.f, 0.f));
+	ANFSplitMachine* Machine = World->SpawnActorDeferred<ANFSplitMachine>(ANFSplitMachine::StaticClass(), MachineTransform);
+	Machine->DataRoom = Room;
+	Machine->Builder = Builder;
+	Machine->ForgeDoor = Door;
+	Machine->FinishSpawning(MachineTransform);
+	ANFSplitLever* Lever = World->SpawnActor<ANFSplitLever>(ANFSplitLever::StaticClass(), FTransform(FVector(-2600.f, 600.f, 0.f)));
+	Lever->Machine = Machine;
+
+	// Données sales : la machine refuse
+	TestFalse(TEXT("Découpage refusé tant que les données sont sales"), Machine->SplitNow());
+	TestFalse(TEXT("Machine non interactive"), INFInteractable::Execute_CanInteract(Machine, nullptr));
+	TestTrue(TEXT("Elle explique pourquoi"), Machine->GetBlockReason().Contains(TEXT("Nettoyez")));
+	TestFalse(TEXT("Porte de la Forge fermée"), Door->IsOpen());
+
+	// Nettoyage jusqu'au seuil
+	for (int32 i = 0; i < Room->GetExperiments().Num() && !Room->IsCleanEnough(); ++i)
+	{
+		if (Room->IsDefectRemaining(i))
+		{
+			Room->Recycle(i);
+		}
+	}
+	const int32 Kept = Room->GetKeptIndices().Num();
+	TestEqual(TEXT("Mode de départ 70 / 30"), Machine->GetModeLabel(), FString(TEXT("70 / 30")));
+
+	// Découpage animé sur les tapis
+	TestTrue(TEXT("Découpage lancé"), Machine->StartSplit());
+	TestTrue(TEXT("La machine tourne"), Machine->IsRunning());
+	TestTrue(TEXT("Le découpage se termine"), TestWorld.StepUntil([Machine]() { return !Machine->IsRunning(); }, 1200));
+	TestTrue(TEXT("Découpage fait"), Machine->IsSplitDone());
+	TestEqual(TEXT("70 % en entraînement"), Machine->GetTrainCount(), FMath::RoundToInt32(Kept * 0.7f));
+	TestEqual(TEXT("Rien de perdu"), Machine->GetTrainCount() + Machine->GetValidationCount(), Kept);
+	TestFalse(TEXT("Validation assez grande en 70 / 30"), Machine->IsValidationTooSmall());
+
+	// La Forge reçoit les deux bacs et la porte s'ouvre
+	UNFTrainerComponent* Trainer = Builder->GetTrainer();
+	TestEqual(TEXT("La Forge apprend sur le bac Entraînement"), Trainer->GetDataset().Num(), Machine->GetTrainCount());
+	TestEqual(TEXT("La Forge vérifie sur le bac Validation"), Trainer->GetValidationDataset().Num(), Machine->GetValidationCount());
+	TestTrue(TEXT("Données venues de la salle"), Builder->HasCustomTrainingData());
+	TestTrue(TEXT("La porte de la Forge s'ouvre"), TestWorld.StepUntil([Door]() { return Door->IsOpen(); }, 600));
+
+	// Levier : 80/20, 90/10 (validation trop petite), petit lot, puis retour à 60/40
+	INFInteractable::Execute_Interact(Lever, nullptr);
+	TestEqual(TEXT("Levier : 80 / 20"), Machine->GetModeLabel(), FString(TEXT("80 / 20")));
+	TestFalse(TEXT("Changer le réglage demande de relancer le découpage"), Machine->IsSplitDone());
+	INFInteractable::Execute_Interact(Lever, nullptr);
+	TestTrue(TEXT("Découpage 90 / 10"), Machine->SplitNow());
+	TestTrue(TEXT("90 / 10 : validation trop petite"), Machine->IsValidationTooSmall());
+	INFInteractable::Execute_Interact(Lever, nullptr);
+	TestTrue(TEXT("Mode petit lot"), Machine->IsSmallBatchMode());
+	TestTrue(TEXT("Découpage petit lot"), Machine->SplitNow());
+	TestEqual(TEXT("Petit lot : 20 expériences d'entraînement"), Machine->GetTrainCount(), 20);
+	TestEqual(TEXT("Petit lot : tout le reste en validation"), Machine->GetValidationCount(), Kept - 20);
+	TestEqual(TEXT("La Forge reçoit le petit lot"), Trainer->GetDataset().Num(), 20);
+	INFInteractable::Execute_Interact(Lever, nullptr);
+	TestEqual(TEXT("Le levier boucle sur 60 / 40"), Machine->GetModeLabel(), FString(TEXT("60 / 40")));
+
+	// Les données changent après le découpage : il faut relancer
+	TestTrue(TEXT("Découpage 60 / 40"), Machine->SplitNow());
+	for (int32 i = 0; i < Room->GetExperiments().Num(); ++i)
+	{
+		if (!Room->IsRecycled(i))
+		{
+			Room->Recycle(i);
+			break;
+		}
+	}
+	TestFalse(TEXT("Données modifiées : découpage à relancer"), Machine->IsSplitDone());
 	return true;
 }
 

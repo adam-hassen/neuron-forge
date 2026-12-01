@@ -133,7 +133,7 @@ check("Les 4 activations sont disponibles",
       len(set(str(c.get_editor_property("activation")) for c in crystals)) == 4)
 check("Les pièces ont un material", all(p.get_editor_property("body_material") for p in pieces + modules))
 
-for class_name in ["BP_NF_FloorButton_C", "BP_NF_StatusDisplay_C", "BP_NF_LabDoor_C"]:
+for class_name in ["BP_NF_FloorButton_C", "BP_NF_StatusDisplay_C"]:
     found = of_class(class_name)
     check("1 " + class_name, len(found) == 1, len(found))
     if found:
@@ -171,6 +171,21 @@ if rooms:
     check("Les capsules ont leur material", rooms[0].get_editor_property("capsule_material") is not None)
     check("Seuil de nettoyage : 3 défauts au plus", rooms[0].get_editor_property("max_remaining_defects") == 3)
 check("1 recycleur", len(of_class("NFDataRecycler")) == 1)
+machines = of_class("NFSplitMachine")
+check("1 machine de découpage", len(machines) == 1, len(machines))
+doors = of_class("BP_NF_LabDoor_C")
+check("2 portes (Forge, serre)", len(doors) == 2, len(doors))
+if machines:
+    m = machines[0]
+    check("La machine connaît la salle, l'holotable et la porte de la Forge",
+          m.get_editor_property("data_room") is not None and m.get_editor_property("builder") == builder
+          and m.get_editor_property("forge_door") is not None)
+    forge_door = m.get_editor_property("forge_door")
+    if forge_door:
+        check("La porte de la Forge ne s'ouvre pas sur l'entraînement", not forge_door.get_editor_property("open_on_training_success"))
+        check("La porte de la Forge est dans le mur d'entrée du hall", forge_door.get_actor_location().x < -2200)
+levers = of_class("NFSplitLever")
+check("1 levier de découpage relié à la machine", len(levers) == 1 and machines and levers[0].get_editor_property("machine") == machines[0])
 scanners = of_class("NFDataScanner")
 check("1 scanner", len(scanners) == 1)
 if scanners:

@@ -44,6 +44,8 @@ BOARD_DATA_X = -2600.0
 RECYCLER_X, RECYCLER_Y = -3650.0, 1000.0
 SCANNER_X, SCANNER_Y = -4600.0, -950.0
 PLAYER_START_X = -4800.0
+SPLIT_X, SPLIT_Y = -2800.0, -800.0
+SPLIT_LEVER_X, SPLIT_LEVER_Y = -3150.0, -1150.0
 
 FORGE_X = 0.0
 HOLO_X = 950.0
@@ -672,6 +674,42 @@ def build_data_cloud_axes(mats):
     _text("Manquantes_Texte_Lumiere", (x0 - 160, my, 50), "« ? » lumière manquante", 16, (255, 200, 90), folder="Données/Axes")
 
 
+def build_split_machine(blueprints, mats, sounds, room, builder):
+    """Machine de découpage, son levier, et la porte vers la Forge (dans le mur d'entrée du hall)."""
+    door = _spawn(blueprints["LabDoor"].generated_class(), (HALL_MIN_X - WALL / 2, 0, 0), FACE_PLAYER, "PorteForge", "Données")
+    door.set_editor_property("builder", builder)
+    door.set_editor_property("open_on_training_success", False)
+
+    machine = _spawn(unreal.NFSplitMachine, (SPLIT_X, SPLIT_Y, 0), FACE_PLAYER, "MachineDecoupage", "Données")
+    machine.set_editor_property("data_room", room)
+    machine.set_editor_property("builder", builder)
+    machine.set_editor_property("forge_door", door)
+    machine.set_editor_property("body_material", mats["Pillar"])
+    machine.set_editor_property("belt_material", mats["Console"])
+    machine.set_editor_property("item_material", mats["Neuron"])
+    if "S_NF_DoorMove" in sounds:
+        machine.set_editor_property("start_sound", sounds["S_NF_DoorMove"])
+    if "S_NF_Validation" in sounds:
+        machine.set_editor_property("done_sound", sounds["S_NF_Validation"])
+
+    lever = _spawn(unreal.NFSplitLever, (SPLIT_LEVER_X, SPLIT_LEVER_Y, 0), FACE_PLAYER, "LevierDecoupage", "Données")
+    lever.set_editor_property("machine", machine)
+    lever.set_editor_property("body_material", mats["Pillar"])
+    lever.set_editor_property("handle_material", mats["Module"])
+    if "S_NF_Click" in sounds:
+        lever.set_editor_property("pull_sound", sounds["S_NF_Click"])
+
+    for k in range(24):
+        angle = 2 * math.pi * k / 24
+        _box("Anneau_Decoupage_{}".format(k), (SPLIT_X + 260 * math.cos(angle) * 0.6, SPLIT_Y + 520 * math.sin(angle), 1.5),
+             (30, 3, 1), mats["TrimSoft"], "Données")
+    _spot_light("Spot_Decoupage", (SPLIT_X - 350, SPLIT_Y, DATA_HEIGHT - 30), -60.0, 2200.0, 1100.0, 25.0, 45.0, (0.9, 0.95, 1.0))
+    _text("Porte_Forge_Titre", (HALL_MIN_X - WALL - 3, 0, 380), "VERS LA FORGE", 26, (140, 220, 255), folder="Données")
+    _text("Porte_Forge_Sous", (HALL_MIN_X - WALL - 3, 0, 345), "S'ouvre quand les données sont propres et découpées", 12,
+          (190, 210, 230), folder="Données")
+    return machine
+
+
 def build_data_room(mats, sounds):
     """Salle des données : nuage de capsules, recycleur, scanner, panneaux. Renvoie la salle."""
     build_data_room_structure(mats)
@@ -756,7 +794,8 @@ def build_level(blueprints, mats, sounds=None):
     build_help_panel(mats)
     build_holograms(mats, builder)
     build_greenhouse(mats, sounds or {}, builder)
-    build_data_room(mats, sounds or {})
+    room = build_data_room(mats, sounds or {})
+    build_split_machine(blueprints, mats, sounds or {}, room, builder)
 
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     world.get_world_settings().set_editor_property("default_game_mode", blueprints["GameMode"].generated_class())
